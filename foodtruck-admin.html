@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>트럭왔다 🚚 관리자</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"
+  integrity="sha384-TiCUE00h649CAMonG018J2ujOgDKW/kVWlChEuu4jK2vxfAAD0eZxzCKakxg55G4"
+  crossorigin="anonymous"></script>
+<style>
+:root{
+  --yellow:#FFCE00;--bg:#F5F5F0;--white:#fff;--text:#1A1A1A;--sub:#666;--hint:#999;
+  --teal:#00B2B2;--teal-light:#E0F7F7;--red:#FF4B4B;--green:#1DB954;--green-light:#E8F9EE;
+  --r:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);max-width:480px;margin:0 auto;min-height:100vh}
+
+/* 로그인 */
+.login-wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px;background:var(--text)}
+.login-logo{font-size:28px;font-weight:900;color:var(--yellow);margin-bottom:6px}
+.login-logo span{color:white}
+.login-sub{font-size:13px;color:rgba(255,255,255,.4);margin-bottom:40px}
+.kakao-btn{width:100%;padding:16px;border-radius:14px;background:var(--yellow);border:none;font-size:15px;font-weight:900;font-family:inherit;color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+
+/* 접근 거부 */
+.denied-wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;background:var(--text);color:white;text-align:center}
+
+/* 헤더 */
+.hdr{background:var(--text);padding:20px 20px 16px;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:18px;font-weight:900;color:var(--yellow)}
+.logo span{color:white}
+.admin-badge{font-size:11px;font-weight:700;background:var(--yellow);color:var(--text);padding:4px 12px;border-radius:20px}
+.logout-btn{font-size:11px;color:rgba(255,255,255,.4);background:none;border:none;cursor:pointer;font-family:inherit}
+
+/* 탭 */
+.tabs{background:var(--white);display:flex;border-bottom:1px solid #F0F0F0;padding:0 16px}
+.tab{padding:12px 16px;font-size:13px;font-weight:700;color:var(--hint);border:none;background:none;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px;font-family:inherit;display:flex;align-items:center;gap:6px}
+.tab.on{color:var(--text);border-bottom-color:var(--yellow)}
+.badge-cnt{background:var(--red);color:white;font-size:10px;font-weight:900;padding:2px 7px;border-radius:20px;min-width:18px;text-align:center}
+
+/* 페이지 */
+.page{display:none;padding:16px}
+.page.on{display:block}
+
+/* 카드 */
+.owner-card{background:var(--white);border-radius:var(--r);padding:16px;margin-bottom:12px;display:flex;align-items:center;gap:12px}
+.owner-avatar{width:48px;height:48px;border-radius:50%;object-fit:cover;background:#EEE;flex-shrink:0;font-size:24px;display:flex;align-items:center;justify-content:center}
+.owner-info{flex:1;min-width:0}
+.owner-name{font-size:15px;font-weight:900;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.owner-id{font-size:11px;color:var(--hint);margin-bottom:6px}
+.owner-date{font-size:11px;color:var(--hint)}
+.status-badge{font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;display:inline-block;margin-bottom:6px}
+.s-pending{background:#FFF9D6;color:#806000}
+.s-approved{background:var(--green-light);color:var(--green)}
+.s-rejected{background:#FFE8E8;color:var(--red)}
+.btn-row{display:flex;gap:8px}
+.btn-approve{flex:1;padding:9px;border-radius:10px;border:none;background:var(--green);color:white;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}
+.btn-reject{flex:1;padding:9px;border-radius:10px;border:none;background:#FFE8E8;color:var(--red);font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}
+.btn-cancel{flex:1;padding:9px;border-radius:10px;border:1.5px solid #DDD;background:none;color:var(--sub);font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}
+
+/* 트럭 현황 */
+.truck-card{background:var(--white);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.truck-name{font-size:16px;font-weight:900;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.open-dot{width:10px;height:10px;border-radius:50%;background:var(--green);animation:blink 1.2s infinite}
+.closed-dot{width:10px;height:10px;border-radius:50%;background:var(--hint)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.truck-info{font-size:12px;color:var(--sub);line-height:1.8}
+.truck-menu{margin-top:10px;padding-top:10px;border-top:1px solid #F5F5F5}
+.truck-menu-item{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid #F8F8F8}
+.truck-menu-item:last-child{border:none}
+
+/* 통계 */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.stat-card{background:var(--white);border-radius:var(--r);padding:16px;text-align:center}
+.stat-n{font-size:28px;font-weight:900;margin-bottom:4px}
+.stat-l{font-size:12px;color:var(--hint)}
+
+.empty{text-align:center;padding:40px 20px;color:var(--hint);font-size:14px}
+.loading{text-align:center;padding:40px;color:var(--hint)}
+.spin{width:32px;height:32px;border:3px solid #EEE;border-top-color:var(--teal);border-radius:50%;animation:sp .7s linear infinite;margin:0 auto 12px}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:white;padding:12px 24px;border-radius:100px;font-size:13px;font-weight:700;z-index:999;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.spacer{height:40px}
+
+/* ── 영업신고증 이미지 뷰어 ── */
+.img-viewer-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.85);
+  z-index: 2000;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.25s;
+}
+.img-viewer-overlay.open { opacity: 1; pointer-events: all; }
+.img-viewer-box {
+  position: relative;
+  max-width: 90vw; max-height: 88vh;
+  background: white; border-radius: 16px;
+  overflow: hidden;
+  transform: scale(0.9);
+  transition: transform 0.25s;
+}
+.img-viewer-overlay.open .img-viewer-box { transform: scale(1); }
+.img-viewer-box img { width: 100%; max-height: 80vh; object-fit: contain; display: block; }
+.img-viewer-close {
+  position: absolute; top: 10px; right: 12px;
+  background: rgba(0,0,0,0.6); color: white;
+  border: none; border-radius: 50%;
+  width: 32px; height: 32px;
+  font-size: 16px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.img-viewer-label {
+  padding: 12px 16px;
+  font-size: 13px; font-weight: 700; color: var(--text);
+  background: #F5F5F0; border-top: 1px solid #EEE;
+}
+.view-license-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--teal); color: white;
+  border: none; border-radius: 8px;
+  padding: 5px 10px; font-size: 11px; font-weight: 700;
+  cursor: pointer; font-family: inherit; margin-top: 6px;
+}
+.view-license-btn:hover { background: #009090; }
+
+</style>
+</head>
+<body>
+
+<!-- 로그인 -->
+<div class="login-wrap" id="loginWrap">
+  <div class="login-logo">트럭<span>왔다</span></div>
+  <div class="login-sub">관리자 전용 페이지</div>
+  <div style="font-size:64px;margin-bottom:32px">🔐</div>
+  <button class="kakao-btn" id="loginBtn">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 3C6.477 3 2 6.477 2 10.5c0 2.552 1.532 4.797 3.875 6.122L4.5 21l4.875-2.438A11.6 11.6 0 0012 18c5.523 0 10-3.477 10-7.5S17.523 3 12 3z"/>
+    </svg>
+    카카오로 관리자 로그인
+  </button>
+</div>
+
+<!-- 접근 거부 -->
+<div class="denied-wrap" id="deniedWrap" style="display:none">
+  <div style="font-size:64px;margin-bottom:24px">🚫</div>
+  <div style="font-size:20px;font-weight:900;margin-bottom:12px">접근 권한이 없어요</div>
+  <div style="font-size:14px;color:rgba(255,255,255,.5);margin-bottom:32px">관리자 계정으로만 접근 가능해요</div>
+  <button onclick="deniedLogout()" style="background:none;border:1.5px solid rgba(255,255,255,.3);color:rgba(255,255,255,.6);padding:12px 24px;border-radius:12px;font-size:14px;font-family:inherit;cursor:pointer">돌아가기</button>
+</div>
+
+<!-- 메인 -->
+<div id="mainWrap" style="display:none">
+  <div class="hdr">
+    <div>
+      <div class="logo">트럭<span>왔다</span></div>
+      <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:2px" id="adminName">관리자</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span class="admin-badge">👑 관리자</span>
+      <button class="logout-btn" id="logoutBtn">로그아웃</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" onclick="showTab('pending',this)">
+      ⏳ 승인 대기 <span class="badge-cnt" id="pendingCnt">0</span>
+    </button>
+    <button class="tab" onclick="showTab('owners',this)">
+      👥 사장님 목록
+    </button>
+    <button class="tab" onclick="showTab('trucks',this)">
+      🚚 트럭 현황
+    </button>
+  </div>
+
+  <!-- 승인 대기 탭 -->
+  <div class="page on" id="page-pending">
+    <div id="pendingList"><div class="loading"><div class="spin"></div>불러오는 중...</div></div>
+  </div>
+
+  <!-- 사장님 목록 탭 -->
+  <div class="page" id="page-owners">
+    <div id="ownersList"><div class="loading"><div class="spin"></div>불러오는 중...</div></div>
+  </div>
+
+  <!-- 트럭 현황 탭 -->
+  <div class="page" id="page-trucks">
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-n" style="color:var(--green)" id="openCount">0</div><div class="stat-l">🟢 지금 영업중</div></div>
+      <div class="stat-card"><div class="stat-n" style="color:var(--teal)" id="totalCount">0</div><div class="stat-l">전체 등록 트럭</div></div>
+      <div class="stat-card"><div class="stat-n" style="color:#FF6B35" id="todayCustomer">-</div><div class="stat-l">👤 오늘 손님 접속</div></div>
+      <div class="stat-card"><div class="stat-n" style="color:#9C27B0" id="onlineCount">-</div><div class="stat-l">🔴 현재 접속중</div></div>
+    </div>
+    <div style="background:var(--white);border-radius:var(--r);padding:14px 16px;margin-bottom:12px">
+      <div style="font-size:12px;font-weight:700;color:var(--hint);margin-bottom:10px">📊 오늘 통계 (자동 갱신)</div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid #F5F5F5">
+        <span style="color:var(--text)">손님 접속자</span>
+        <span id="statCustomer" style="font-weight:700;color:#FF6B35">-</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid #F5F5F5">
+        <span style="color:var(--text)">사장님 접속자</span>
+        <span id="statOwner" style="font-weight:700;color:var(--teal)">-</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0">
+        <span style="color:var(--text)">현재 접속중 (5분 기준)</span>
+        <span id="statOnline" style="font-weight:700;color:#9C27B0">-</span>
+      </div>
+    </div>
+    <div id="trucksList"><div class="loading"><div class="spin"></div>불러오는 중...</div></div>
+  </div>
+
+  <div class="spacer"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ── 설정 ── */
+var REST_API_KEY = "3c6a2aec9ae41201acea5f3f29240a98";
+var JS_KEY       = "ac649b22013b993b65476b45d5a1d830";
+var REDIRECT_URI = "https://truckwassda.netlify.app/foodtruck-admin.html";
+var ADMIN_ID     = "kakao_4894819207";
+
+var FB_CONFIG = {
+  apiKey:            "AIzaSyCq3WJYnqD5W7kGU_oEWA7RnNEldEHL5lE",
+  authDomain:        "truckwassda.firebaseapp.com",
+  projectId:         "truckwassda",
+  storageBucket:     "truckwassda.firebasestorage.app",
+  messagingSenderId: "720152408169",
+  appId:             "1:720152408169:web:8ef4f53c5e0838670572f8"
+};
+
+firebase.initializeApp(FB_CONFIG);
+var db = firebase.firestore();
+
+/* 항상 서버에서 최신 데이터 수신 */
+db.enableNetwork();
+if (!Kakao.isInitialized()) Kakao.init(JS_KEY);
+
+var userId = null;
+
+/* ── 초기화 ── */
+window.addEventListener("DOMContentLoaded", function() {
+  var params = new URLSearchParams(window.location.search);
+  var code   = params.get("code");
+  if (code) {
+    window.history.replaceState({}, "", window.location.pathname);
+    exchangeToken(code);
+    return;
+  }
+  var saved = localStorage.getItem("tw_admin_token");
+  if (saved) { fetchUser(saved); }
+  else       { showLogin(); }
+});
+
+/* ── 카카오 로그인 ── */
+document.getElementById("loginBtn").addEventListener("click", function() {
+  window.location.href = "https://kauth.kakao.com/oauth/authorize"
+    + "?response_type=code&client_id=" + REST_API_KEY
+    + "&redirect_uri=" + encodeURIComponent(REDIRECT_URI);
+});
+
+function exchangeToken(code) {
+  fetch("https://kauth.kakao.com/oauth/token", {
+    method: "POST",
+    headers: {"Content-Type":"application/x-www-form-urlencoded"},
+    body: ["grant_type=authorization_code","client_id="+REST_API_KEY,
+           "redirect_uri="+encodeURIComponent(REDIRECT_URI),"code="+code].join("&")
+  })
+  .then(function(r){return r.json();})
+  .then(function(d){
+    if (d.access_token) { localStorage.setItem("tw_admin_token",d.access_token); fetchUser(d.access_token); }
+    else { showLogin(); }
+  }).catch(showLogin);
+}
+
+function fetchUser(token) {
+  fetch("https://kapi.kakao.com/v2/user/me", {
+    headers:{"Authorization":"Bearer "+token}
+  })
+  .then(function(r){return r.json();})
+  .then(function(d){
+    if (!d.id) { localStorage.removeItem("tw_admin_token"); showLogin(); return; }
+    userId = "kakao_"+d.id;
+    if (userId !== ADMIN_ID) { showDenied(); return; }
+    var profile = d.kakao_account && d.kakao_account.profile;
+    document.getElementById("adminName").textContent = (profile&&profile.nickname)||"관리자";
+    showMain();
+  }).catch(showLogin);
+}
+
+/* ── 화면 전환 ── */
+function showLogin()  { document.getElementById("loginWrap").style.display="flex"; document.getElementById("mainWrap").style.display="none"; document.getElementById("deniedWrap").style.display="none"; }
+function showDenied() { document.getElementById("loginWrap").style.display="none"; document.getElementById("mainWrap").style.display="none"; document.getElementById("deniedWrap").style.display="flex"; }
+function showMain()   { document.getElementById("loginWrap").style.display="none"; document.getElementById("mainWrap").style.display="block"; document.getElementById("deniedWrap").style.display="none"; loadAll(); loadStats(); }
+function deniedLogout(){ localStorage.removeItem("tw_admin_token"); showLogin(); }
+
+/* ── 로그아웃 ── */
+document.getElementById("logoutBtn").addEventListener("click", function() {
+  localStorage.removeItem("tw_admin_token");
+  showLogin();
+});
+
+/* ── 데이터 로드 ── */
+/* ── 접속자 통계 로드 ── */
+function loadStats() {
+  var today = new Date().toISOString().slice(0,10);
+
+  // 오늘 통계
+  db.collection("stats").doc(today).onSnapshot(function(doc) {
+    var data = doc.data() || {};
+    var customers = (data.visitors_customer || []).length;
+    var owners    = (data.visitors_owner || []).length;
+    document.getElementById("todayCustomer").textContent = customers;
+    document.getElementById("statCustomer").textContent  = customers + "명";
+    document.getElementById("statOwner").textContent     = owners + "명";
+  }, function(err){ console.warn("통계 오류:", err.message); });
+
+  // 현재 접속중 (5분 이내 lastSeen)
+  db.collection("online").onSnapshot(function(snap) {
+    var now = new Date();
+    var count = 0;
+    snap.forEach(function(doc) {
+      var d = doc.data();
+      if (d.lastSeen && d.lastSeen.toDate) {
+        var diff = (now - d.lastSeen.toDate()) / 1000 / 60; // 분
+        if (diff < 5) count++;
+      }
+    });
+    document.getElementById("onlineCount").textContent = count;
+    document.getElementById("statOnline").textContent  = count + "명";
+  }, function(err){ console.warn("온라인 통계 오류:", err.message); });
+}
+
+function loadAll() {
+  loadPending();
+  loadOwners();
+  loadTrucks();
+}
+
+/* 승인 대기 */
+function loadPending() {
+  document.getElementById("pendingList").innerHTML = '<div class="loading"><div class="spin"></div>불러오는 중...</div>';
+  db.collection("owners").where("status","==","pending")
+    .onSnapshot(function(snap) {
+      var list = snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+      document.getElementById("pendingCnt").textContent = list.length;
+      renderPending(list);
+    }, function(err) {
+      document.getElementById("pendingList").innerHTML = '<div class="empty">⚠️ 불러오기 실패: Firebase 보안 규칙을 확인해 주세요</div>';
+      console.error("loadPending 오류:", err.message);
+    });
+}
+
+function renderPending(list) {
+  var el = document.getElementById("pendingList");
+  if (!list.length) { el.innerHTML='<div class="empty">⏳ 대기 중인 사장님이 없어요</div>'; return; }
+  el.innerHTML = list.map(function(o){
+    var regBadge = o.regFileUploaded
+      ? '<span style="font-size:11px;background:var(--green-light);color:var(--green);padding:2px 8px;border-radius:10px;font-weight:700;margin-right:4px">📄 서류 제출됨</span>'
+      : '<span style="font-size:11px;background:#FFF9D6;color:#806000;padding:2px 8px;border-radius:10px;font-weight:700;margin-right:4px">⚠️ 서류 미제출</span>';
+    return '<div class="owner-card" id="oc_'+o.id+'">'+
+      '<div class="owner-avatar">'+(o.avatar?'<img src="'+o.avatar+'" style="width:48px;height:48px;border-radius:50%;object-fit:cover">':'🧑‍🍳')+'</div>'+
+      '<div class="owner-info">'+
+        '<div class="owner-name">'+( o.nickname||"이름 없음")+'</div>'+
+        '<div class="owner-id">'+o.id+'</div>'+
+        '<div style="margin-bottom:6px">'+regBadge+'</div>'+
+        '<span class="status-badge s-pending">⏳ 승인 대기</span>'+
+        '<div class="btn-row">'+
+          '<button class="btn-approve" onclick="approve(\''+o.id+'\',\''+( o.nickname||"")+'\')">✅ 승인</button>'+
+          '<button class="btn-reject"  onclick="reject(\''+o.id+'\')">❌ 거절</button>'+
+        '</div>'+
+      '</div>'+
+    '</div>';
+  }).join("");
+}
+
+/* 사장님 목록 */
+function loadOwners() {
+  db.collection("owners").where("status","==","approved")
+    .onSnapshot(function(snap) {
+      var list = snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+      renderOwners(list);
+    }, function(err) {
+      console.error("loadOwners 오류:", err.message);
+    });
+}
+
+function renderOwners(list) {
+  var el = document.getElementById("ownersList");
+  if (!list.length) { el.innerHTML='<div class="empty">👥 승인된 사장님이 없어요</div>'; return; }
+  el.innerHTML = list.map(function(o){
+    return '<div class="owner-card">'+
+      '<div class="owner-avatar">'+(o.avatar?'<img src="'+o.avatar+'" style="width:48px;height:48px;border-radius:50%;object-fit:cover">':'🧑‍🍳')+'</div>'+
+      '<div class="owner-info">'+
+        '<div class="owner-name">'+( o.nickname||"이름 없음")+'</div>'+
+        '<div class="owner-id">'+o.id+'</div>'+
+        '<span class="status-badge s-approved">✅ 승인됨</span>'+
+        '<div class="btn-row">'+
+          '<button class="btn-cancel" onclick="revoke(\''+o.id+'\')">🚫 승인 취소</button>'+
+        '</div>'+
+      '</div>'+
+    '</div>';
+  }).join("");
+}
+
+/* 트럭 현황 */
+function loadTrucks() {
+  db.collection("trucks").onSnapshot(function(snap) {
+    var list  = snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    var open  = list.filter(function(t){return t.isOpen;});
+    document.getElementById("openCount").textContent = open.length;
+    document.getElementById("totalCount").textContent = list.length;
+    renderTrucks(list);
+  });
+}
+
+function renderTrucks(list) {
+  var el = document.getElementById("trucksList");
+  if (!list.length) { el.innerHTML='<div class="empty">🚚 등록된 트럭이 없어요</div>'; return; }
+  /* 영업중 먼저 */
+  list.sort(function(a,b){ return (b.isOpen?1:0)-(a.isOpen?1:0); });
+  el.innerHTML = list.map(function(t){
+    var menuHTML = (t.menu||[]).slice(0,3).map(function(m){
+      return '<div class="truck-menu-item"><span>'+(m.emoji||"")+" "+m.name+'</span><span style="font-weight:700;color:var(--teal)">'+m.price.toLocaleString()+'원</span></div>';
+    }).join("");
+    return '<div class="truck-card">'+
+      '<div class="truck-name">'+
+        '<span class="'+(t.isOpen?"open-dot":"closed-dot")+'"></span>'+
+        t.name+
+        '<span style="font-size:11px;color:var(--hint);font-weight:400">'+(t.isOpen?"영업중":"마감")+'</span>'+
+      '</div>'+
+      '<div class="truck-info">'+
+        '📍 '+(t.location||"위치 미정")+'<br>'+
+        '⏰ '+(t.openTime||"-")+' ~ '+(t.closeTime||"-")+
+        (t.notice?'<br>📢 '+t.notice.substring(0,30)+(t.notice.length>30?"...":""):"")+''+
+      '</div>'+
+      (menuHTML?'<div class="truck-menu">'+menuHTML+'</div>':'')+
+    '</div>';
+  }).join("");
+}
+
+/* ── 승인/거절 ── */
+function approve(id, name) {
+  db.collection("owners").doc(id).update({
+    status: "approved",
+    approvedAt: firebase.firestore.FieldValue.serverTimestamp()
+  }).then(function(){ toast("✅ "+name+" 님 승인 완료!"); });
+}
+
+function reject(id) {
+  if (!confirm("정말 거절할까요?")) return;
+  db.collection("owners").doc(id).update({ status: "rejected" })
+    .then(function(){ toast("❌ 거절 처리됐어요"); });
+}
+
+function revoke(id) {
+  if (!confirm("승인을 취소할까요?")) return;
+  db.collection("owners").doc(id).update({ status: "pending" })
+    .then(function(){ toast("승인이 취소됐어요"); });
+}
+
+/* ── 탭 ── */
+function showTab(name, el) {
+  document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("on");});
+  document.querySelectorAll(".page").forEach(function(p){p.classList.remove("on");});
+  el.classList.add("on");
+  document.getElementById("page-"+name).classList.add("on");
+}
+
+/* ── 토스트 ── */
+function toast(msg) {
+  var t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(function(){t.classList.remove("show");}, 3000);
+}
+
+/* ── 영업신고증 이미지 뷰어 ── */
+function viewLicense(ownerId, name) {
+  /* Firestore에서 Base64 이미지 가져오기 */
+  db.collection('owners').doc(ownerId).get().then(function(doc) {
+    if (!doc.exists) { alert('서류를 찾을 수 없어요'); return; }
+    var data = doc.data();
+    var base64 = data.regFileBase64;
+    var fileType = data.regFileType || 'image/jpeg';
+
+    if (!base64) { alert('서류 이미지가 없어요'); return; }
+
+    var overlay = document.getElementById('imgViewer');
+    var img     = document.getElementById('imgViewerSrc');
+    var label   = document.getElementById('imgViewerLabel');
+
+    // PDF인 경우 새 탭으로 열기
+    if (fileType === 'application/pdf') {
+      var win = window.open();
+      win.document.write('<iframe src="' + base64 + '" width="100%" height="100%" style="border:none"></iframe>');
+      return;
+    }
+
+    img.src = base64;
+    label.textContent = name + '님 영업신고증';
+    overlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }).catch(function(err) {
+    alert('서류 불러오기 실패: ' + err.message);
+  });
+}
+
+function closeImgViewer(e) {
+  if (e.target === document.getElementById('imgViewer')) {
+    document.getElementById('imgViewer').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+}
+
+</script>
+</body>
+</html>

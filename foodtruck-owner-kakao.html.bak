@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#1A1A1A">
+<title>트럭왔다 🚚 사장님</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<!-- 카카오 SDK - head에서 직접 동기 로드 -->
+<script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"
+  integrity="sha384-TiCUE00h649CAMonG018J2ujOgDKW/kVWlChEuu4jK2vxfAAD0eZxzCKakxg55G4"
+  crossorigin="anonymous"></script>
+<style>
+:root{
+  --yellow:#FFCE00;--yellow-dark:#E6B800;--yellow-light:#FFF9D6;
+  --bg:#F5F5F0;--white:#fff;--text:#1A1A1A;--sub:#666;--hint:#999;
+  --teal:#00B2B2;--teal-light:#E0F7F7;
+  --red:#FF4B4B;--green:#1DB954;--green-light:#E8F9EE;--r:20px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);max-width:430px;margin:0 auto;min-height:100vh}
+.login-wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px;background:var(--text)}
+.login-logo{font-size:32px;font-weight:900;color:var(--yellow);margin-bottom:8px}
+.login-logo span{color:white}
+.login-sub{font-size:14px;color:rgba(255,255,255,.5);margin-bottom:48px}
+.login-illust{font-size:80px;margin-bottom:32px}
+.login-title{font-size:22px;font-weight:900;color:white;margin-bottom:8px;text-align:center}
+.login-desc{font-size:14px;color:rgba(255,255,255,.55);text-align:center;line-height:1.7;margin-bottom:40px}
+.kakao-btn{width:100%;padding:16px;border-radius:14px;background:var(--yellow);border:none;font-size:16px;font-weight:900;font-family:inherit;color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:all .15s}
+.kakao-btn:active{transform:scale(.97)}
+.login-notice{font-size:11px;color:rgba(255,255,255,.3);margin-top:20px;text-align:center;line-height:1.6}
+.main-wrap{display:none}
+.hdr{background:var(--text);padding:20px 20px 22px}
+.hdr-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.logo{font-size:20px;font-weight:900;color:var(--yellow)}
+.logo span{color:white}
+.user-info{display:flex;align-items:center;gap:8px}
+.user-avatar{width:34px;height:34px;border-radius:50%;border:2px solid var(--yellow);object-fit:cover}
+.user-name{font-size:13px;font-weight:700;color:white}
+.logout-btn{font-size:11px;color:rgba(255,255,255,.4);background:none;border:none;cursor:pointer;font-family:inherit}
+.status-card{background:rgba(255,255,255,.08);border-radius:18px;padding:18px 20px}
+.s-label{font-size:13px;color:rgba(255,255,255,.55);margin-bottom:4px}
+.s-name input{background:none;border:none;border-bottom:1px solid rgba(255,255,255,.2);color:white;font-size:20px;font-weight:900;font-family:inherit;width:100%;outline:none;padding-bottom:4px;margin-bottom:14px}
+.tog-row{display:flex;align-items:center;gap:12px}
+.tog{width:72px;height:38px;border-radius:100px;background:#444;position:relative;cursor:pointer;transition:background .3s;border:none;flex-shrink:0}
+.tog.on{background:var(--green)}
+.tog::after{content:'';position:absolute;top:4px;left:4px;width:30px;height:30px;border-radius:50%;background:white;transition:transform .3s;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.tog.on::after{transform:translateX(34px)}
+.tog-lbl{font-size:16px;font-weight:900;color:rgba(255,255,255,.5)}
+.tog-lbl.on{color:var(--green)}
+.sc{background:var(--white);border-radius:var(--r);padding:20px;margin:12px 16px 0}
+.sc-ttl{font-size:15px;font-weight:900;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--bg);border-radius:14px;padding:12px;text-align:center}
+.stat-n{font-size:22px;font-weight:900}
+.stat-l{font-size:11px;color:var(--hint);margin-top:2px}
+.loc-display{background:var(--teal-light);border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.loc-t1{font-size:14px;font-weight:700;color:var(--teal)}
+.loc-t2{font-size:12px;color:var(--sub);margin-top:2px}
+.btn-teal{width:100%;padding:12px;border-radius:14px;border:1.5px solid var(--teal);background:none;color:var(--teal);font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}
+.time-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tbox{background:var(--bg);border-radius:12px;padding:12px}
+.tbox label{font-size:11px;color:var(--hint);font-weight:700;display:block;margin-bottom:6px}
+.tbox input[type=time]{font-size:20px;font-weight:900;color:var(--text);background:none;border:none;width:100%;font-family:inherit}
+.mlist{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.mrow{background:var(--bg);border-radius:14px;padding:12px 14px}
+.mrow-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.mrow-bottom{display:flex;align-items:center;gap:8px;padding-top:8px;border-top:1px solid #EBEBEB}
+.mem{font-size:22px;width:32px;text-align:center;cursor:pointer;flex-shrink:0}
+.minput{flex:1;font-size:14px;font-weight:700;font-family:inherit;border:none;background:none;color:var(--text);min-width:0}
+.minput::placeholder{color:var(--hint);font-weight:400}
+.price-label{font-size:12px;color:var(--hint);font-weight:600;flex-shrink:0}
+.ppinput{flex:1;font-size:15px;font-weight:900;font-family:inherit;border:none;background:none;color:var(--teal);text-align:right;min-width:0}
+.ppinput::placeholder{color:var(--hint);font-weight:400}
+.price-unit{font-size:13px;font-weight:700;color:var(--teal);flex-shrink:0}
+.mdel{width:26px;height:26px;border-radius:50%;border:none;background:#FFE0E0;color:var(--red);font-size:14px;cursor:pointer;flex-shrink:0}
+.add-btn{width:100%;padding:12px;border-radius:14px;border:1.5px dashed #DDD;background:none;color:var(--hint);font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}
+.ntarea{width:100%;background:var(--bg);border:none;border-radius:14px;padding:14px 16px;font-size:14px;font-family:inherit;color:var(--text);resize:none;min-height:90px}
+.cat-row{display:flex;flex-wrap:wrap;gap:8px}
+.cat-chip{padding:7px 14px;border-radius:100px;font-size:13px;font-weight:700;border:1.5px solid #E0E0E0;background:var(--white);color:var(--sub);cursor:pointer;font-family:inherit}
+.cat-chip.on{background:var(--text);border-color:var(--text);color:white}
+.cta-wrap{padding:16px}
+.cta{width:100%;padding:18px;border-radius:18px;border:none;background:var(--yellow);color:var(--text);font-size:17px;font-weight:900;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .15s}
+.cta:active{transform:scale(.97)}
+.cta.on{background:var(--green);color:white}
+.spacer{height:30px}
+.toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(20px);background:#1A1A1A;color:white;padding:12px 24px;border-radius:100px;font-size:14px;font-weight:700;z-index:999;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* 간편모드 */
+.simple-mode{padding:0 16px 16px}
+.simple-card{background:var(--white);border-radius:var(--r);padding:20px}
+.simple-menu-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #F5F5F5;font-size:15px}
+.simple-menu-item:last-child{border-bottom:none}
+.simple-menu-name{font-weight:700;color:var(--text)}
+.simple-menu-price{font-weight:900;color:var(--teal)}
+.edit-btn{width:100%;padding:14px;border-radius:14px;border:1.5px solid #E0E0E0;background:none;color:var(--sub);font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:6px}
+.detail-wrap{visibility:hidden;height:0;overflow:hidden}
+.detail-wrap.on{visibility:visible;height:auto;overflow:visible}
+.approved-badge{display:inline-block;background:var(--green-light);color:var(--green);font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;margin-left:8px}
+
+/* ── 영업신고증 업로드 ── */
+.reg-section{background:var(--white);border-radius:var(--r);padding:20px;margin:12px 16px 0}
+.upload-area{border:2px dashed #DDD;border-radius:14px;padding:24px 16px;text-align:center;cursor:pointer;transition:all .2s;position:relative;background:var(--bg)}
+.upload-area:hover{border-color:var(--teal);background:var(--teal-light)}
+.upload-area.done{border-style:solid;border-color:var(--green);background:var(--green-light)}
+.upload-area input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.upload-icon{font-size:28px;margin-bottom:8px}
+.upload-ttl{font-size:13px;font-weight:700;margin-bottom:4px}
+.upload-sub{font-size:11px;color:var(--hint)}
+.upload-preview{display:none;margin-top:10px;border-radius:10px;overflow:hidden;max-height:160px}
+.upload-preview.show{display:block}
+.upload-preview img{width:100%;object-fit:cover}
+.reg-warn{background:#FFF9D6;border-radius:12px;padding:12px 14px;font-size:12px;color:#806000;line-height:1.6;margin-top:12px;display:flex;gap:8px}
+/* 개인정보 처리방침 링크 */
+.privacy-link{display:block;text-align:center;font-size:11px;color:var(--hint);padding:8px 0;text-decoration:none}
+.privacy-link span{color:var(--teal)}
+</style>
+</head>
+<body>
+
+<!-- 로그인 화면 -->
+<div class="login-wrap" id="loginWrap">
+  <div class="login-logo">트럭<span>왔다</span></div>
+  <div class="login-sub">사장님 전용 페이지</div>
+  <div class="login-illust">🚚</div>
+  <div class="login-title">사장님, 안녕하세요!</div>
+  <div class="login-desc">카카오 계정으로 로그인하면<br>내 트럭 정보를 관리할 수 있어요</div>
+  <button class="kakao-btn" id="kakaoLoginBtn">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 3C6.477 3 2 6.477 2 10.5c0 2.552 1.532 4.797 3.875 6.122L4.5 21l4.875-2.438A11.6 11.6 0 0012 18c5.523 0 10-3.477 10-7.5S17.523 3 12 3z"/>
+    </svg>
+    카카오로 시작하기
+  </button>
+  <div class="login-notice">로그인 시 본인 트럭 정보만 관리할 수 있어요</div>
+  <a href="privacy-policy.html" class="privacy-link" style="color:rgba(255,255,255,.3);margin-top:12px">🔒 <span style="color:rgba(255,255,255,.5)">개인정보 처리방침</span></a>
+</div>
+
+<!-- 승인 대기 화면 -->
+<div class="login-wrap" id="pendingWrap" style="display:none">
+  <div class="login-logo">트럭<span>왔다</span></div>
+  <div class="login-sub">사장님 전용 페이지</div>
+  <div style="font-size:64px;margin-bottom:24px">⏳</div>
+  <div class="login-title">승인 대기 중이에요</div>
+  <div class="login-desc" id="pendingName" style="margin-bottom:16px"></div>
+  <div class="login-desc">관리자가 승인하면<br>바로 이용할 수 있어요<br><br>승인까지 보통 24시간 이내예요</div>
+
+  <!-- 영업신고증 업로드 -->
+  <div style="width:100%;margin-top:24px">
+    <div style="font-size:13px;color:rgba(255,255,255,.5);margin-bottom:10px;text-align:center">📄 영업신고증을 첨부하면 더 빠르게 승인돼요</div>
+    <div class="upload-area" id="pendingUpload" onclick="document.getElementById('regFile').click()" style="background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)">
+      <input type="file" id="regFile" accept="image/*,.pdf" onchange="handleRegFile(this)">
+      <div class="upload-icon">📋</div>
+      <div class="upload-ttl" style="color:white">영업신고증 업로드</div>
+      <div class="upload-sub">JPG, PNG, PDF · 최대 10MB</div>
+      <div class="upload-preview" id="regPreview"><img id="regPreviewImg" src="" alt=""></div>
+    </div>
+    <div class="reg-warn" style="background:rgba(255,255,255,.08);color:rgba(255,255,255,.5)">
+      <span>⚠️</span>
+      <span>허위 서류 제출 시 서비스 이용이 영구 제한될 수 있어요</span>
+    </div>
+  </div>
+
+  <button class="kakao-btn" style="background:rgba(255,255,255,.1);color:rgba(255,255,255,.6);margin-top:24px" onclick="checkApproval()">
+    🔄 승인 여부 확인하기
+  </button>
+  <button style="background:none;border:none;color:rgba(255,255,255,.3);font-size:12px;margin-top:16px;cursor:pointer;font-family:inherit" onclick="pendingLogout()">로그아웃</button>
+</div>
+
+<!-- 메인 화면 -->
+<div class="main-wrap" id="mainWrap">
+  <div class="hdr">
+    <div class="hdr-top">
+      <div class="logo">트럭<span>왔다</span></div>
+      <div class="user-info">
+        <img class="user-avatar" id="userAvatar" src="" alt="">
+        <span class="user-name" id="userName">사장님</span>
+        <button class="logout-btn" id="logoutBtn">로그아웃</button>
+      </div>
+    </div>
+    <div class="status-card">
+      <div class="s-label">내 트럭 이름</div>
+      <div class="s-name"><input type="text" id="truckName" placeholder="트럭 이름 입력" maxlength="20"></div>
+      <div class="tog-row">
+        <button class="tog" id="mainTog"></button>
+        <div>
+        <div class="tog-lbl" id="togLbl">영업 마감</div>
+        <div style="font-size:11px;color:rgba(255,255,255,.35);margin-top:3px">켜고/끄기</div>
+      </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 간편 모드 요약 카드 -->
+  <div class="simple-mode" id="simpleMode">
+    <div style="height:12px"></div>
+    <div class="simple-card">
+      <div style="font-size:13px;color:var(--hint);margin-bottom:10px;font-weight:700">📋 오늘 메뉴</div>
+      <div id="simpleMenuList">
+        <div style="color:var(--hint);font-size:13px;text-align:center;padding:12px 0">메뉴를 등록해주세요</div>
+      </div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid #F5F5F5">
+        <div style="font-size:12px;color:var(--hint);margin-bottom:6px">📢 공지</div>
+        <div id="simpleNotice" style="font-size:13px;color:var(--sub)">공지 없음</div>
+      </div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid #F5F5F5;display:flex;gap:8px">
+        <div style="font-size:12px;color:var(--hint)">⏰ 영업시간</div>
+        <div id="simpleTime" style="font-size:12px;font-weight:700;color:var(--text)">-</div>
+      </div>
+      <button class="edit-btn" onclick="toggleEditMode()">✏️ 메뉴·정보 수정하기</button>
+    </div>
+  </div>
+
+  <!-- 상세 편집 모드 -->
+  <div class="detail-wrap" id="detailWrap">
+
+  <div class="sc">
+    <div class="sc-ttl">📊 오늘 현황</div>
+    <div class="stats">
+      <div class="stat"><div class="stat-n" style="color:var(--teal)" id="sv">0</div><div class="stat-l">조회수</div></div>
+      <div class="stat"><div class="stat-n" style="color:var(--red)" id="sf">0</div><div class="stat-l">찜 수</div></div>
+      <div class="stat"><div class="stat-n" style="color:var(--yellow-dark)" id="st">0h 0m</div><div class="stat-l">영업 시간</div></div>
+    </div>
+  </div>
+
+
+
+
+
+  <div class="sc">
+    <div class="sc-ttl">📢 공지사항</div>
+    <textarea class="ntarea" id="notice" placeholder="오늘 공지를 입력해주세요"></textarea>
+  </div>
+
+  <div class="sc">
+    <div class="sc-ttl">⏰ 영업 시간</div>
+    <div class="time-row">
+      <div class="tbox"><label>시작</label><input type="time" id="ot" value="11:00"></div>
+      <div class="tbox"><label>종료</label><input type="time" id="ct" value="21:00"></div>
+    </div>
+  </div>
+
+  <div class="sc">
+    <div class="sc-ttl">🍽️ 오늘의 메뉴</div>
+    <div class="mlist" id="mList"></div>
+    <button class="add-btn" onclick="addMenu()">+ 메뉴 추가하기</button>
+  </div>
+
+
+
+  <div class="sc">
+    <div class="sc-ttl">🏷️ 카테고리</div>
+    <div class="cat-row">
+      <button class="cat-chip" data-c="분식">🍢 분식</button>
+      <button class="cat-chip" data-c="고기">🥩 고기</button>
+      <button class="cat-chip" data-c="커피">☕ 커피</button>
+      <button class="cat-chip" data-c="디저트">🍦 디저트</button>
+      <button class="cat-chip" data-c="아시안">🌮 아시안</button>
+      <button class="cat-chip" data-c="버거">🍔 버거</button>
+    </div>
+  </div>
+
+  <!-- 영업 정보는 토글로 자동 저장 -->
+  <div id="ctaBtn" style="display:none"></div>
+
+  <div style="padding:0 16px 8px">
+    <button class="edit-btn" onclick="toggleEditMode()" style="border-color:var(--teal);color:var(--teal)">✅ 수정 완료</button>
+  </div>
+
+  </div><!-- /detail-wrap -->
+
+
+  <div class="spacer"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ════════════════════════════════
+   설정값
+════════════════════════════════ */
+var REST_API_KEY  = "3c6a2aec9ae41201acea5f3f29240a98";
+var JS_KEY        = "ac649b22013b993b65476b45d5a1d830";
+var REDIRECT_URI  = "https://truckwassda.netlify.app/foodtruck-owner-kakao.html";
+var ADMIN_ID      = "kakao_4894819207"; /* 관리자 카카오 ID */
+
+var FB_CONFIG = {
+  apiKey:            "AIzaSyCq3WJYnqD5W7kGU_oEWA7RnNEldEHL5lE",
+  authDomain:        "truckwassda.firebaseapp.com",
+  projectId:         "truckwassda",
+  storageBucket:     "truckwassda.firebasestorage.app",
+  messagingSenderId: "720152408169",
+  appId:             "1:720152408169:web:8ef4f53c5e0838670572f8"
+};
+
+/* ════════════════════════════════
+   초기화
+════════════════════════════════ */
+firebase.initializeApp(FB_CONFIG);
+var db = firebase.firestore();
+
+var isOpen = false, lat = null, lng = null;
+var locationAddress = "";
+var openStart = null, truckRef = null, userId = null;
+var cats = [];
+var EMOJIS = ["🍢","🥩","☕","🍦","🌮","🍔","🍱","🍜","🥗","🍕"];
+var ei = 0;
+
+/* ════════════════════════════════
+   카카오 SDK 초기화 및 로그인 처리
+════════════════════════════════ */
+window.addEventListener("DOMContentLoaded", function() {
+  /* Kakao SDK 초기화 */
+  if (typeof Kakao === "undefined") {
+    toast("카카오 SDK를 불러오지 못했어요. 새로고침해주세요.");
+    return;
+  }
+  if (!Kakao.isInitialized()) Kakao.init(JS_KEY);
+
+  /* URL에 인가코드가 있으면 토큰 교환 */
+  var params = new URLSearchParams(window.location.search);
+  var code   = params.get("code");
+  if (code) {
+    /* URL 정리 */
+    window.history.replaceState({}, "", window.location.pathname);
+    exchangeToken(code);
+    return;
+  }
+
+  /* 저장된 토큰 확인 */
+  var saved = localStorage.getItem("tw_kakao_token");
+  if (saved) {
+    fetchUserInfo(saved);
+  } else {
+    showLogin();
+  }
+});
+
+/* 인가코드 → 액세스토큰 교환 */
+function exchangeToken(code) {
+  toast("로그인 처리 중...");
+  fetch("https://kauth.kakao.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: [
+      "grant_type=authorization_code",
+      "client_id=" + REST_API_KEY,
+      "redirect_uri=" + encodeURIComponent(REDIRECT_URI),
+      "code=" + code
+    ].join("&")
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(data) {
+    if (data.access_token) {
+      localStorage.setItem("tw_kakao_token", data.access_token);
+      fetchUserInfo(data.access_token);
+    } else {
+      toast("토큰 발급 실패: " + (data.error_description || "알 수 없는 오류"));
+      showLogin();
+    }
+  })
+  .catch(function() { toast("네트워크 오류"); showLogin(); });
+}
+
+/* 사용자 정보 가져오기 */
+function fetchUserInfo(token) {
+  fetch("https://kapi.kakao.com/v2/user/me", {
+    headers: { "Authorization": "Bearer " + token }
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(data) {
+    if (data.id) {
+      onLogin(data, token);
+    } else {
+      localStorage.removeItem("tw_kakao_token");
+      showLogin();
+    }
+  })
+  .catch(function() { localStorage.removeItem("tw_kakao_token"); showLogin(); });
+}
+
+/* 로그인 성공 */
+function onLogin(user, token) {
+  userId   = "kakao_" + user.id;
+  truckRef = db.collection("trucks").doc(userId);
+
+  var profile = user.kakao_account && user.kakao_account.profile;
+  var nickname = (profile && profile.nickname) || "사장님";
+  var avatar   = (profile && profile.thumbnail_image_url) || "";
+
+  document.getElementById("userName").textContent = nickname;
+  if (avatar) document.getElementById("userAvatar").src = avatar;
+
+  /* 관리자면 바로 입장 */
+  if (userId === ADMIN_ID) {
+    showMain();
+    loadData();
+    return;
+  }
+
+  /* 승인 여부 확인 */
+  checkApprovalForUser(userId, nickname, avatar, token);
+}
+
+/* 승인 체크 */
+function checkApprovalForUser(uid, nickname, avatar, token) {
+  db.collection("owners").doc(uid).get()
+    .then(function(doc) {
+      if (!doc.exists) {
+        /* 처음 가입 - pending으로 등록 */
+        db.collection("owners").doc(uid).set({
+          nickname: nickname,
+          avatar:   avatar,
+          status:   "pending",
+          kakaoId:  uid,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        showPending(nickname);
+      } else {
+        var status = doc.data().status;
+        if (status === "approved") {
+          showMain();
+          loadData();
+        } else if (status === "rejected") {
+          localStorage.removeItem("tw_kakao_token");
+          toast("❌ 승인이 거절됐어요. 관리자에게 문의해주세요.");
+          setTimeout(function(){ document.getElementById("loginWrap").style.display="flex"; }, 2000);
+        } else {
+          showPending(nickname);
+        }
+      }
+    })
+    .catch(function(e) {
+      /* 오류시 일단 입장 허용 */
+      showMain();
+      loadData();
+    });
+}
+
+/* 승인 여부 다시 확인 */
+function checkApproval() {
+  if (!userId) return;
+  toast("확인 중...");
+  db.collection("owners").doc(userId).get()
+    .then(function(doc) {
+      if (doc.exists && doc.data().status === "approved") {
+        showMain();
+        loadData();
+      } else {
+        toast("아직 승인 대기 중이에요");
+      }
+    });
+}
+
+function showPending(nickname) {
+  document.getElementById("loginWrap").style.display  = "none";
+  document.getElementById("pendingWrap").style.display = "flex";
+  document.getElementById("mainWrap").style.display   = "none";
+  document.getElementById("pendingName").textContent  = nickname + " 님, 가입 신청이 접수됐어요!";
+}
+
+function showMain() {
+  document.getElementById("loginWrap").style.display   = "none";
+  document.getElementById("pendingWrap").style.display = "none";
+  document.getElementById("mainWrap").style.display    = "block";
+}
+
+function pendingLogout() {
+  localStorage.removeItem("tw_kakao_token");
+  userId = null; truckRef = null;
+  document.getElementById("pendingWrap").style.display = "none";
+  document.getElementById("loginWrap").style.display   = "flex";
+}
+
+/* ════════════════════════════════
+   버튼 이벤트
+════════════════════════════════ */
+/* 카카오 로그인 버튼 */
+document.getElementById("kakaoLoginBtn").addEventListener("click", function() {
+  var url = "https://kauth.kakao.com/oauth/authorize"
+    + "?response_type=code"
+    + "&client_id=" + REST_API_KEY
+    + "&redirect_uri=" + encodeURIComponent(REDIRECT_URI);
+  window.location.href = url;
+});
+
+/* 로그아웃 */
+document.getElementById("logoutBtn").addEventListener("click", function() {
+  function doLogout() {
+    localStorage.removeItem("tw_kakao_token");
+    /* 화면 초기화 */
+    document.getElementById("mList").innerHTML = "";
+    document.getElementById("truckName").value = "";
+    document.getElementById("notice").value = "";
+    document.getElementById("ot").value = "11:00";
+    document.getElementById("ct").value = "21:00";
+    var locTEl = document.getElementById("locT");
+    var locSEl = document.getElementById("locS");
+    if (locTEl) locTEl.textContent = "위치 미설정";
+    if (locSEl) locSEl.textContent = "아래 버튼으로 현재 위치를 등록하세요";
+    cats = []; lat = null; lng = null; locationAddress = "";
+    isOpen = false; openStart = null;
+    updateTogUI();
+    document.querySelectorAll(".cat-chip").forEach(function(c){ c.classList.remove("on"); });
+    editMode = false;
+    document.getElementById("detailWrap").classList.remove("on");
+    document.getElementById("simpleMode").style.display = "block";
+    document.getElementById("loginWrap").style.display = "flex";
+    document.getElementById("mainWrap").style.display  = "none";
+    truckRef = null; userId = null;
+    toast("로그아웃 됐어요");
+  }
+
+  /* 영업중이면 먼저 마감 처리 후 로그아웃 */
+  if (isOpen && truckRef) {
+    truckRef.set({ isOpen: false, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, {merge:true})
+      .then(function() { doLogout(); })
+      .catch(function() { doLogout(); }); /* 실패해도 로그아웃 */
+  } else {
+    doLogout();
+  }
+});
+
+/* 영업 토글 - 클릭시 전체 데이터 저장 */
+document.getElementById("mainTog").addEventListener("click", function() {
+  isOpen = !isOpen;
+  if (isOpen && !openStart) openStart = Date.now();
+  updateTogUI();
+  saveAll(isOpen ? "🟢 영업 시작! 손님들에게 알려졌어요" : "⚫ 영업 마감됐어요");
+});
+
+/* GPS - 위치 가져오기 + 주소 변환 */
+document.getElementById("gpsBtn").addEventListener("click", function() {
+  if (!navigator.geolocation) { toast("GPS 미지원"); return; }
+  toast("📡 위치 가져오는 중...");
+  navigator.geolocation.getCurrentPosition(function(p) {
+    lat = p.coords.latitude; lng = p.coords.longitude;
+    document.getElementById("locT").textContent = "주소 변환 중...";
+    document.getElementById("locS").textContent = "잠시만 기다려주세요...";
+
+    /* 카카오 역지오코딩 - 재시도 포함 */
+    function fetchAddr(retry) {
+      fetch("https://dapi.kakao.com/v2/local/geo/coord2address.json?x="+lng+"&y="+lat, {
+        headers: { "Authorization": "KakaoAK 3c6a2aec9ae41201acea5f3f29240a98" }
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        var addr = "";
+        if (data.documents && data.documents.length > 0) {
+          var doc = data.documents[0];
+          if (doc.road_address) {
+            addr = doc.road_address.address_name;
+          } else if (doc.address) {
+            addr = doc.address.address_name;
+          }
+        }
+        if (addr) {
+          locationAddress = addr;
+          document.getElementById("locT").textContent = locationAddress;
+          document.getElementById("locS").textContent = "방금 업데이트됨 · GPS 기반";
+          toast("📍 위치 확인 완료!");
+        } else if (retry > 0) {
+          setTimeout(function(){ fetchAddr(retry-1); }, 1000);
+        } else {
+          /* 주소 변환 실패 시 순수 좌표 저장 (손님앱에서 재변환) */
+          locationAddress = lat.toFixed(6)+","+lng.toFixed(6);
+          document.getElementById("locT").textContent = "위치 등록됨";
+          document.getElementById("locS").textContent = "방금 업데이트됨 · GPS 기반";
+          toast("📍 위치 업데이트 완료!");
+        }
+      })
+      .catch(function() {
+        if (retry > 0) {
+          setTimeout(function(){ fetchAddr(retry-1); }, 1000);
+        } else {
+          locationAddress = lat.toFixed(6)+","+lng.toFixed(6);
+          document.getElementById("locT").textContent = "위치 등록됨";
+          document.getElementById("locS").textContent = "방금 업데이트됨";
+          toast("📍 위치 업데이트 완료!");
+        }
+      });
+    }
+    fetchAddr(2); // 최대 2번 재시도
+
+  }, function() { toast("위치 권한을 허용해주세요"); });
+});
+
+/* 메뉴 추가 - onclick으로 처리 */
+
+/* 카테고리 */
+document.querySelectorAll(".cat-chip").forEach(function(c) {
+  c.addEventListener("click", function() {
+    var v = c.dataset.c;
+    var i = cats.indexOf(v);
+    if (i === -1) cats.push(v); else cats.splice(i, 1);
+    c.classList.toggle("on");
+  });
+});
+
+/* 저장은 토글로 자동 처리 */
+
+/* ════════════════════════════════
+   데이터 로드
+════════════════════════════════ */
+function loadData() {
+  if (!truckRef) { console.log("truckRef 없음"); return; }
+
+  /* 초기화 */
+  document.getElementById("mList").innerHTML = "";
+  cats = [];
+  document.querySelectorAll(".cat-chip").forEach(function(c){ c.classList.remove("on"); });
+
+  console.log("loadData 시작:", truckRef.id);
+
+  truckRef.get()
+    .then(function(doc) {
+      console.log("doc 존재:", doc.exists);
+      if (!doc.exists) {
+        toast("저장된 데이터가 없어요. 메뉴를 새로 입력해주세요.");
+        updateSimple();
+        return;
+      }
+      var d = doc.data();
+      console.log("불러온 데이터:", JSON.stringify(d).substring(0,200));
+
+      if (d.name)      document.getElementById("truckName").value = d.name;
+      if (d.openTime)  document.getElementById("ot").value = d.openTime;
+      if (d.closeTime) document.getElementById("ct").value = d.closeTime;
+      if (d.notice)    document.getElementById("notice").value = d.notice;
+      if (d.lat) {
+        lat = d.lat; lng = d.lng;
+        locationAddress = d.location || "";
+        var locTEl = document.getElementById("locT");
+        var locSEl = document.getElementById("locS");
+        if (locTEl) locTEl.textContent = d.location || ("위도 "+lat.toFixed(4)+", 경도 "+lng.toFixed(4));
+        if (locSEl) locSEl.textContent = "이전 위치 (GPS로 갱신 가능)";
+      }
+      /* 메뉴 */
+      if (d.menu && d.menu.length > 0) {
+        console.log("메뉴 개수:", d.menu.length);
+        d.menu.forEach(function(m) {
+          addMenuRow(m.name, m.price, m.emoji || "🍢");
+        });
+      } else {
+        console.log("메뉴 없음");
+      }
+      /* 카테고리 */
+      if (d.categories && d.categories.length > 0) {
+        cats = d.categories;
+        document.querySelectorAll(".cat-chip").forEach(function(c){
+          if (cats.indexOf(c.dataset.c) > -1) c.classList.add("on");
+        });
+      }
+      if (d.isOpen) { isOpen = true; updateTogUI(); }
+      if (d.stats) {
+        var svEl = document.getElementById("sv");
+        var sfEl = document.getElementById("sf");
+        if (svEl) svEl.textContent = d.stats.views || 0;
+        if (sfEl) sfEl.textContent = d.stats.favs || 0;
+      }
+      setTimeout(updateSimple, 200);
+    })
+    .catch(function(e) {
+      console.error("loadData 오류:", e);
+      toast("데이터 불러오기 실패: " + e.message);
+    });
+}
+
+/* ════════════════════════════════
+   메뉴
+════════════════════════════════ */
+function addMenu() { addMenuRow("","",EMOJIS[ei++%EMOJIS.length]); }
+function addMenuRow(name,price,emoji) {
+  var r = document.createElement("div"); r.className="mrow";
+  r.innerHTML=
+    '<div class="mrow-top">'+
+      '<span class="mem" onclick="var e=[\"🍢\",\"🥩\",\"☕\",\"🍦\",\"🌮\",\"🍔\",\"🍱\",\"🍜\",\"🥗\",\"🍕\"];var i=e.indexOf(this.textContent);this.textContent=e[(i+1)%e.length]">'+emoji+'</span>'+
+      '<input class="minput" placeholder="메뉴 이름 입력" value="'+(name||'')+'">'+
+      '<button class="mdel" onclick="this.closest(\'.mrow\').remove()">✕</button>'+
+    '</div>'+
+    '<div class="mrow-bottom">'+
+      '<span class="price-label">가격</span>'+
+      '<input class="ppinput" placeholder="0" type="number" value="'+(price||'')+'">'+
+      '<span class="price-unit">원</span>'+
+    '</div>';
+  document.getElementById("mList").appendChild(r);
+  if(!name) r.querySelector(".minput").focus();
+}
+
+/* ════════════════════════════════
+   저장
+════════════════════════════════ */
+function saveAll(msg) {
+  if (!truckRef) { toast("로그인이 필요해요"); return; }
+
+  var btn = document.getElementById("ctaBtn");
+  if (btn) { btn.textContent="저장 중..."; btn.disabled=true; }
+
+  var menu=[];
+  document.querySelectorAll(".mrow").forEach(function(r) {
+    var n=r.querySelector(".minput").value.trim();
+    var p=parseInt(r.querySelector(".ppinput").value)||0;
+    var e=r.querySelector(".mem").textContent;
+    if(n) menu.push({name:n,price:p,emoji:e});
+  });
+
+  var elapsed = openStart ? Math.floor((Date.now()-openStart)/60000) : 0;
+
+  truckRef.set({
+    name:             document.getElementById("truckName").value.trim()||"내 트럭",
+    isOpen:           isOpen,
+    lat:              lat||35.1579,
+    lng:              lng||129.0597,
+    location:         locationAddress || (lat?"위도 "+lat.toFixed(4)+", 경도 "+lng.toFixed(4):"위치 미설정"),
+    openTime:         document.getElementById("ot").value,
+    closeTime:        document.getElementById("ct").value,
+    menu:             menu,
+    categories:       cats,
+    notice:           document.getElementById("notice").value.trim(),
+    updatedAt:        firebase.firestore.FieldValue.serverTimestamp(),
+    operatingMinutes: elapsed,
+    ownerId:          userId
+  }, {merge:true})
+  .then(function() {
+    toast(msg || "✅ 저장 완료!");
+    if(elapsed>0) document.getElementById("st").textContent=Math.floor(elapsed/60)+"h "+(elapsed%60)+"m";
+  })
+  .catch(function(e){ toast("저장 실패: "+e.message); })
+  .finally(function(){
+    var btn = document.getElementById("ctaBtn");
+    if (btn) { btn.disabled=false; updateTogUI(); }
+  });
+}
+
+/* 기존 save 함수 호환성 유지 */
+function save() { saveAll(); }
+
+/* ════════════════════════════════
+   유틸
+════════════════════════════════ */
+function updateTogUI() {
+  var tog=document.getElementById("mainTog");
+  var lbl=document.getElementById("togLbl");
+  if(isOpen){
+    tog.classList.add("on"); lbl.classList.add("on");
+    lbl.textContent="지금 영업중 🟢";
+  } else {
+    tog.classList.remove("on"); lbl.classList.remove("on");
+    lbl.textContent="영업 마감";
+  }
+}
+
+/* 간편모드 요약 업데이트 */
+function updateSimple() {
+  /* 메뉴 목록 */
+  var menus = [];
+  document.querySelectorAll(".mrow").forEach(function(r) {
+    var n = r.querySelector(".minput").value.trim();
+    var p = parseInt(r.querySelector(".ppinput").value)||0;
+    var e = r.querySelector(".mem").textContent;
+    if(n) menus.push({name:n,price:p,emoji:e});
+  });
+  var ml = document.getElementById("simpleMenuList");
+  if(menus.length) {
+    ml.innerHTML = menus.map(function(m){
+      return '<div class="simple-menu-item">'
+        +'<span class="simple-menu-name">'+m.emoji+' '+m.name+'</span>'
+        +'<span class="simple-menu-price">'+m.price.toLocaleString()+'원</span>'
+        +'</div>';
+    }).join("");
+  } else {
+    ml.innerHTML = '<div style="color:var(--hint);font-size:13px;text-align:center;padding:12px 0">메뉴를 등록해주세요</div>';
+  }
+  /* 공지 */
+  var notice = document.getElementById("notice").value.trim();
+  document.getElementById("simpleNotice").textContent = notice || "공지 없음";
+  document.getElementById("simpleNotice").style.color = notice ? "var(--text)" : "var(--hint)";
+  /* 영업시간 */
+  var ot = document.getElementById("ot").value;
+  var ct = document.getElementById("ct").value;
+  document.getElementById("simpleTime").textContent = ot + " ~ " + ct;
+}
+
+/* 편집 모드 토글 */
+var editMode = false;
+function toggleEditMode() {
+  editMode = !editMode;
+  var detail = document.getElementById("detailWrap");
+  var simple = document.getElementById("simpleMode");
+  if(editMode) {
+    detail.classList.add("on");
+    simple.style.display = "none";
+    /* 편집 모드 진입 시 스크롤 상단으로 */
+    window.scrollTo(0, 0);
+  } else {
+    detail.classList.remove("on");
+    simple.style.display = "block";
+    updateSimple();
+    if(truckRef) saveAll("✅ 수정 저장됐어요!");
+    window.scrollTo(0, 0);
+  }
+}
+
+function showLogin() {
+  document.getElementById("loginWrap").style.display="flex";
+  document.getElementById("mainWrap").style.display="none";
+}
+
+/* ── 영업신고증 업로드 처리 ── */
+function handleRegFile(input) {
+  var file = input.files[0];
+  if (!file) return;
+
+  var area = document.getElementById('pendingUpload');
+  area.querySelector('.upload-icon').textContent = '⏳';
+  area.querySelector('.upload-ttl').textContent = '변환 중...';
+
+  if (!userId) { toast('로그인 후 이용해주세요'); return; }
+
+  /* 파일 크기 체크 (1.5MB 이하) */
+  if (file.size > 1.5 * 1024 * 1024) {
+    area.querySelector('.upload-icon').textContent = '❌';
+    area.querySelector('.upload-ttl').textContent = '파일이 너무 커요 (1.5MB 이하)';
+    toast('❌ 파일 크기를 1.5MB 이하로 줄여서 다시 시도해주세요');
+    return;
+  }
+
+  /* FileReader로 Base64 변환 후 Firestore 저장 */
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var base64Data = e.target.result; // data:image/jpeg;base64,....
+
+    /* 이미지 미리보기 */
+    if (file.type.startsWith('image/')) {
+      document.getElementById('regPreviewImg').src = base64Data;
+      document.getElementById('regPreview').classList.add('show');
+    }
+
+    /* Firestore에 Base64로 저장 */
+    db.collection('owners').doc(userId).set({
+      regFileUploaded: true,
+      regFileName: file.name,
+      regFileType: file.type,
+      regFileBase64: base64Data,
+      regFileUploadedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true }).then(function() {
+      area.classList.add('done');
+      area.querySelector('.upload-icon').textContent = '✅';
+      area.querySelector('.upload-ttl').textContent = '업로드 완료!';
+      toast('📄 서류 첨부 완료! 관리자 검토 후 빠르게 승인될 거예요 😊');
+    }).catch(function(err) {
+      area.querySelector('.upload-icon').textContent = '❌';
+      area.querySelector('.upload-ttl').textContent = '저장 실패 - 다시 시도해주세요';
+      toast('저장 실패: ' + err.message);
+    });
+  };
+
+  reader.onerror = function() {
+    area.querySelector('.upload-icon').textContent = '❌';
+    area.querySelector('.upload-ttl').textContent = '파일 읽기 실패';
+    toast('❌ 파일을 읽을 수 없어요. 다시 시도해주세요');
+  };
+
+  reader.readAsDataURL(file);
+}
+
+function toast(msg) {
+  var t=document.getElementById("toast");
+  t.textContent=msg; t.classList.add("show");
+  setTimeout(function(){ t.classList.remove("show"); },3000);
+}
+
+setInterval(function(){
+  if(!isOpen||!openStart) return;
+  var m=Math.floor((Date.now()-openStart)/60000);
+  document.getElementById("st").textContent=Math.floor(m/60)+"h "+(m%60)+"m";
+},30000);
+</script>
+</body>
+</html>
