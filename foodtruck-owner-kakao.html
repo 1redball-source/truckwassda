@@ -25,6 +25,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 .login-wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px;background:var(--text)}
 .login-logo{font-size:32px;font-weight:900;color:var(--yellow);margin-bottom:8px}
 .login-logo span{color:white}
+.login-logo-img{height:48px;width:auto;margin-bottom:8px;filter:brightness(0) invert(1)}
 .login-sub{font-size:14px;color:rgba(255,255,255,.5);margin-bottom:48px}
 .login-illust{font-size:80px;margin-bottom:32px}
 .login-title{font-size:22px;font-weight:900;color:white;margin-bottom:8px;text-align:center}
@@ -37,6 +38,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 .hdr-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
 .logo{font-size:20px;font-weight:900;color:var(--yellow)}
 .logo span{color:white}
+.logo-img{height:30px;width:auto;filter:brightness(0) invert(1)}
 .user-info{display:flex;align-items:center;gap:8px}
 .user-avatar{width:34px;height:34px;border-radius:50%;border:2px solid var(--yellow);object-fit:cover}
 .user-name{font-size:13px;font-weight:700;color:white}
@@ -123,7 +125,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 
 <!-- 로그인 화면 -->
 <div class="login-wrap" id="loginWrap">
-  <div class="login-logo">트럭<span>왔다</span></div>
+  <img src="logo.png" alt="트럭왔다" class="login-logo-img">
   <div class="login-sub">사장님 전용 페이지</div>
   <div class="login-illust">🚚</div>
   <div class="login-title">사장님, 안녕하세요!</div>
@@ -140,14 +142,30 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 
 <!-- 승인 대기 화면 -->
 <div class="login-wrap" id="pendingWrap" style="display:none">
-  <div class="login-logo">트럭<span>왔다</span></div>
+  <img src="logo.png" alt="트럭왔다" class="login-logo-img">
   <div class="login-sub">사장님 전용 페이지</div>
   <div style="font-size:64px;margin-bottom:24px">⏳</div>
   <div class="login-title">승인 대기 중이에요</div>
   <div class="login-desc" id="pendingName" style="margin-bottom:16px"></div>
   <div class="login-desc">관리자가 승인하면<br>바로 이용할 수 있어요<br><br>승인까지 보통 24시간 이내예요</div>
 
-  <button class="kakao-btn" style="background:rgba(255,255,255,.1);color:rgba(255,255,255,.6);margin-top:32px" onclick="checkApproval()">
+  <!-- 영업신고증 업로드 -->
+  <div style="width:100%;margin-top:24px">
+    <div style="font-size:13px;color:rgba(255,255,255,.5);margin-bottom:10px;text-align:center">📄 영업신고증을 첨부하면 더 빠르게 승인돼요</div>
+    <div class="upload-area" id="pendingUpload" onclick="document.getElementById('regFile').click()" style="background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)">
+      <input type="file" id="regFile" accept="image/*,.pdf" onchange="handleRegFile(this)">
+      <div class="upload-icon">📋</div>
+      <div class="upload-ttl" style="color:white">영업신고증 업로드</div>
+      <div class="upload-sub">JPG, PNG, PDF · 최대 10MB</div>
+      <div class="upload-preview" id="regPreview"><img id="regPreviewImg" src="" alt=""></div>
+    </div>
+    <div class="reg-warn" style="background:rgba(255,255,255,.08);color:rgba(255,255,255,.5)">
+      <span>⚠️</span>
+      <span>허위 서류 제출 시 서비스 이용이 영구 제한될 수 있어요</span>
+    </div>
+  </div>
+
+  <button class="kakao-btn" style="background:rgba(255,255,255,.1);color:rgba(255,255,255,.6);margin-top:24px" onclick="checkApproval()">
     🔄 승인 여부 확인하기
   </button>
   <button style="background:none;border:none;color:rgba(255,255,255,.3);font-size:12px;margin-top:16px;cursor:pointer;font-family:inherit" onclick="pendingLogout()">로그아웃</button>
@@ -157,7 +175,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 <div class="main-wrap" id="mainWrap">
   <div class="hdr">
     <div class="hdr-top">
-      <div class="logo">트럭<span>왔다</span></div>
+      <img src="logo.png" alt="트럭왔다" class="logo-img">
       <div class="user-info">
         <img class="user-avatar" id="userAvatar" src="" alt="">
         <span class="user-name" id="userName">사장님</span>
@@ -825,6 +843,64 @@ function toggleEditMode() {
 function showLogin() {
   document.getElementById("loginWrap").style.display="flex";
   document.getElementById("mainWrap").style.display="none";
+}
+
+/* ── 영업신고증 업로드 처리 ── */
+function handleRegFile(input) {
+  var file = input.files[0];
+  if (!file) return;
+
+  var area = document.getElementById('pendingUpload');
+  area.querySelector('.upload-icon').textContent = '⏳';
+  area.querySelector('.upload-ttl').textContent = '변환 중...';
+
+  if (!userId) { toast('로그인 후 이용해주세요'); return; }
+
+  /* 파일 크기 체크 (1.5MB 이하) */
+  if (file.size > 1.5 * 1024 * 1024) {
+    area.querySelector('.upload-icon').textContent = '❌';
+    area.querySelector('.upload-ttl').textContent = '파일이 너무 커요 (1.5MB 이하)';
+    toast('❌ 파일 크기를 1.5MB 이하로 줄여서 다시 시도해주세요');
+    return;
+  }
+
+  /* FileReader로 Base64 변환 후 Firestore 저장 */
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var base64Data = e.target.result; // data:image/jpeg;base64,....
+
+    /* 이미지 미리보기 */
+    if (file.type.startsWith('image/')) {
+      document.getElementById('regPreviewImg').src = base64Data;
+      document.getElementById('regPreview').classList.add('show');
+    }
+
+    /* Firestore에 Base64로 저장 */
+    db.collection('owners').doc(userId).set({
+      regFileUploaded: true,
+      regFileName: file.name,
+      regFileType: file.type,
+      regFileBase64: base64Data,
+      regFileUploadedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true }).then(function() {
+      area.classList.add('done');
+      area.querySelector('.upload-icon').textContent = '✅';
+      area.querySelector('.upload-ttl').textContent = '업로드 완료!';
+      toast('📄 서류 첨부 완료! 관리자 검토 후 빠르게 승인될 거예요 😊');
+    }).catch(function(err) {
+      area.querySelector('.upload-icon').textContent = '❌';
+      area.querySelector('.upload-ttl').textContent = '저장 실패 - 다시 시도해주세요';
+      toast('저장 실패: ' + err.message);
+    });
+  };
+
+  reader.onerror = function() {
+    area.querySelector('.upload-icon').textContent = '❌';
+    area.querySelector('.upload-ttl').textContent = '파일 읽기 실패';
+    toast('❌ 파일을 읽을 수 없어요. 다시 시도해주세요');
+  };
+
+  reader.readAsDataURL(file);
 }
 
 function toast(msg) {

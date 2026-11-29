@@ -23,6 +23,8 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 .login-wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px;background:var(--text)}
 .login-logo{font-size:28px;font-weight:900;color:var(--yellow);margin-bottom:6px}
 .login-logo span{color:white}
+.login-logo-img{height:44px;width:auto;margin-bottom:8px;filter:brightness(0) invert(1)}
+.logo-img{height:28px;width:auto;filter:brightness(0) invert(1)}
 .login-sub{font-size:13px;color:rgba(255,255,255,.4);margin-bottom:40px}
 .kakao-btn{width:100%;padding:16px;border-radius:14px;background:var(--yellow);border:none;font-size:15px;font-weight:900;font-family:inherit;color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
 
@@ -136,7 +138,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 
 <!-- 로그인 -->
 <div class="login-wrap" id="loginWrap">
-  <div class="login-logo">트럭<span>왔다</span></div>
+  <img src="logo.png" alt="트럭왔다" class="login-logo-img">
   <div class="login-sub">관리자 전용 페이지</div>
   <div style="font-size:64px;margin-bottom:32px">🔐</div>
   <button class="kakao-btn" id="loginBtn">
@@ -159,7 +161,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 <div id="mainWrap" style="display:none">
   <div class="hdr">
     <div>
-      <div class="logo">트럭<span>왔다</span></div>
+      <img src="logo.png" alt="트럭왔다" class="logo-img">
       <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:2px" id="adminName">관리자</div>
     </div>
     <div style="display:flex;align-items:center;gap:10px">

@@ -29,7 +29,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=ac649b22013b993b65476b45d5a1d830&autoload=false"></script>
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=ac649b22013b993b65476b45d5a1d830&autoload=false" onload="onKakaoSDKLoaded()"></script>
 <style>
 :root {
   --yellow:#FFCE00; --yellow-dark:#E6B800; --yellow-light:#FFF9D6;
@@ -152,19 +152,10 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 .page{display:none}
 .page.on{display:block}
 #page-map{
-  display:block !important;
-  position:fixed;
-  top:-9999px;
-  left:-9999px;
-  width:430px;
-  visibility:hidden;
+  display:none;
 }
 #page-map.on{
-  position:static;
-  top:auto;
-  left:auto;
-  width:auto;
-  visibility:visible;
+  display:block;
 }
 #mapWrap{position:relative;width:100%;height:calc(100vh - 158px)}
 #kakaoMap{width:100%;height:100%}
@@ -186,15 +177,6 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 
 
 /* ── 스플래시 스크린 ── */
-var _splashDone = false;
-function splashDone() {
-  if (_splashDone) return;
-  _splashDone = true;
-  var splash = document.getElementById("splash");
-  if (!splash) return;
-  splash.classList.add("hide");
-  setTimeout(function() { splash.style.display = "none"; checkConsent(); }, 500);
-}
 #splash {
   position: fixed;
   inset: 0;
@@ -269,7 +251,7 @@ function splashDone() {
 }
 
 /* ── 동의 팝업 ── */
-.consent-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1000;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .3s}
+.consent-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10000;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .3s}
 .consent-overlay.open{opacity:1;pointer-events:all}
 .consent-sheet{background:white;border-radius:24px 24px 0 0;width:100%;max-width:430px;padding:8px 0 0;transform:translateY(100%);transition:transform .4s cubic-bezier(.32,.72,0,1);max-height:90vh;overflow-y:auto}
 .consent-overlay.open .consent-sheet{transform:translateY(0)}
@@ -358,6 +340,32 @@ function splashDone() {
 }
 @keyframes slideDown{from{transform:translateX(-50%) translateY(-20px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
 </style>
+<script>
+var csState = { csi1: false, csi2: false, csi3: false, csi4: false };
+function csToggle(id) {
+  csState[id] = !csState[id];
+  var el = document.getElementById(id);
+  if (el) el.classList.toggle('ck', csState[id]);
+  var allCk = csState.csi1 && csState.csi2 && csState.csi3 && csState.csi4;
+  var csAll = document.getElementById('csAll');
+  if (csAll) csAll.classList.toggle('ck', allCk);
+  var btn = document.getElementById('csConfirmBtn');
+  if (btn) btn.disabled = !(csState.csi1 && csState.csi2 && csState.csi3);
+}
+function csToggleAll() {
+  var allCk = csState.csi1 && csState.csi2 && csState.csi3 && csState.csi4;
+  var nv = !allCk;
+  ['csi1','csi2','csi3','csi4'].forEach(function(k) {
+    csState[k] = nv;
+    var el = document.getElementById(k);
+    if (el) el.classList.toggle('ck', nv);
+  });
+  var csAll = document.getElementById('csAll');
+  if (csAll) csAll.classList.toggle('ck', nv);
+  var btn = document.getElementById('csConfirmBtn');
+  if (btn) btn.disabled = !nv;
+}
+</script>
 </head>
 <body>
 
@@ -402,7 +410,7 @@ function splashDone() {
 </div>
 
 <div class="banner">
-  <div><div class="b1">지금 내 주변에</div><div class="b2">푸드트럭 열려요!</div></div>
+  <div onclick="goTab('map',document.querySelectorAll('.tab')[1]);setNav(document.querySelectorAll('.nitem')[1]);" style="cursor:pointer"><div class="b1">지금 내 주변에</div><div class="b2" style="text-decoration:underline;text-underline-offset:4px">푸드트럭 열렸어요! 🗺️</div></div>
   <div class="banner-n" id="openCnt">0</div>
 </div>
 
@@ -642,15 +650,20 @@ setInterval(function() {
   }
 }, 30000);
 
-/* ── 카카오 지도 초기화 (Firebase와 독립적으로 실행) ── */
-kakao.maps.load(function(){
-  kmap = new kakao.maps.Map(document.getElementById("kakaoMap"), {
-    center: new kakao.maps.LatLng(35.1579, 129.0597), level: 4
+/* ── 카카오 SDK 로드 완료 콜백 ── */
+function onKakaoSDKLoaded() {
+  kakao.maps.load(function(){
+    kmap = new kakao.maps.Map(document.getElementById("kakaoMap"), {
+      center: new kakao.maps.LatLng(35.1579, 129.0597), level: 4
+    });
+    if (trucks.length > 0) drawMarkers();
+    // 지도 탭이 이미 열려있으면 resize
+    var mapPage = document.getElementById('page-map');
+    if (mapPage && mapPage.classList.contains('on')) {
+      setTimeout(function(){ kakao.maps.event.trigger(kmap, "resize"); }, 100);
+    }
   });
-
-  // 지도 로드 완료 시 이미 받은 트럭 데이터로 마커 표시
-  if (trucks.length > 0) drawMarkers();
-});
+}
 
 /* 주소 캐시 (API 중복 호출 방지) */
 var addrCache = {};
@@ -1003,10 +1016,24 @@ function goTab(name,el){
   ["home","fav"].forEach(function(n){var p=document.getElementById("page-"+n);if(p)p.classList.remove("on");});
   if(name==="map"){
     document.getElementById("page-map").classList.add("on");
-    if(kmap){
-      setTimeout(function(){kakao.maps.event.trigger(kmap,"resize");kmap.setCenter(new kakao.maps.LatLng(myLat||35.1579,myLng||129.0597));},50);
-      setTimeout(function(){kakao.maps.event.trigger(kmap,"resize");},200);
-    }
+    // 지도 탭 활성화 후 resize (display:none → block 전환 후 필요)
+    setTimeout(function(){
+      if(kmap){
+        kakao.maps.event.trigger(kmap,"resize");
+        kmap.setCenter(new kakao.maps.LatLng(myLat||35.1579,myLng||129.0597));
+        if(trucks.length>0) drawMarkers();
+      } else if(typeof kakao !== "undefined" && kakao.maps){
+        kakao.maps.load(function(){
+          kmap = new kakao.maps.Map(document.getElementById("kakaoMap"),{
+            center: new kakao.maps.LatLng(myLat||35.1579,myLng||129.0597), level:4
+          });
+          if(trucks.length>0) drawMarkers();
+        });
+      }
+    }, 100);
+    setTimeout(function(){
+      if(kmap){ kakao.maps.event.trigger(kmap,"resize"); }
+    }, 400);
   } else {
     document.getElementById("page-map").classList.remove("on");
     var p=document.getElementById("page-"+name);if(p)p.classList.add("on");
@@ -1075,7 +1102,7 @@ window.getLocation = () => {
     () => {
       document.getElementById("locName").textContent = "위치 권한 필요";
     },
-    { enableHighAccuracy: true, timeout: 8000 }
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
   );
 };
 getLocation();
@@ -1119,6 +1146,7 @@ function splashDone() {
   var splash = document.getElementById("splash");
   if (!splash) return;
   splash.classList.add("hide");
+  splash.style.pointerEvents = "none";
   setTimeout(function() { splash.style.display = "none"; checkConsent(); }, 500);
 }
 (function() {
@@ -1138,7 +1166,7 @@ function splashDone() {
   setTimeout(function() {
     clearInterval(timer);
     splashDone();
-  }, 2200);
+  }, 2000);
 })();
 
 /* ── 동의 팝업 ── */
@@ -1184,6 +1212,11 @@ function csConfirm() {
   var ov = document.getElementById('consentOv');
   if (ov) { ov.classList.remove('open'); document.body.style.overflow = ''; }
   if (csState.csi4) initPush();
+  // 동의 완료 후 지도로 바로 이동
+  setTimeout(function() {
+    goTab('map', document.querySelectorAll('.tab')[1]);
+    setNav(document.querySelectorAll('.nitem')[1]);
+  }, 300);
 }
 
 /* ── 유틸 ── */
