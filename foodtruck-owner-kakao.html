@@ -192,7 +192,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
         <div style="font-size:11px;color:rgba(255,255,255,.35);margin-top:3px">켜고/끄기</div>
       </div>
       </div>
-      <div id="locDisplay" style="display:none;margin-top:12px;background:rgba(255,255,255,.08);border-radius:12px;padding:10px 14px;">
+      <div id="locDisplay" style="display:block;margin-top:12px;background:rgba(255,255,255,.08);border-radius:12px;padding:10px 14px;">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
           <span style="font-size:18px">📍</span>
           <div style="flex:1">
@@ -791,15 +791,12 @@ function save() { saveAll(); }
 function updateTogUI() {
   var tog=document.getElementById("mainTog");
   var lbl=document.getElementById("togLbl");
-  var locD=document.getElementById("locDisplay");
   if(isOpen){
     tog.classList.add("on"); lbl.classList.add("on");
     lbl.textContent="지금 영업중 🟢";
-    if(locD) locD.style.display="block";
   } else {
     tog.classList.remove("on"); lbl.classList.remove("on");
     lbl.textContent="영업 마감";
-    if(locD) locD.style.display="none";
   }
 }
 
