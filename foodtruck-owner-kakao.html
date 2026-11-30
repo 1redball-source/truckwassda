@@ -192,12 +192,15 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
         <div style="font-size:11px;color:rgba(255,255,255,.35);margin-top:3px">켜고/끄기</div>
       </div>
       </div>
-      <div id="locDisplay" onclick="getLocation()" style="display:none;margin-top:12px;background:rgba(255,255,255,.08);border-radius:12px;padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:8px">
-        <span style="font-size:18px">📍</span>
-        <div>
-          <div id="locT" style="font-size:13px;font-weight:700;color:#4DD9AC">위치 미설정</div>
-          <div id="locS" style="font-size:11px;color:rgba(255,255,255,.45);margin-top:2px">탭해서 현재 위치 등록</div>
+      <div id="locDisplay" style="display:none;margin-top:12px;background:rgba(255,255,255,.08);border-radius:12px;padding:10px 14px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <span style="font-size:18px">📍</span>
+          <div style="flex:1">
+            <div id="locT" style="font-size:13px;font-weight:700;color:#4DD9AC">위치 미설정</div>
+            <div id="locS" style="font-size:11px;color:rgba(255,255,255,.45);margin-top:2px">아래 버튼으로 현재 위치 등록</div>
+          </div>
         </div>
+        <button onclick="getLocation()" style="width:100%;background:rgba(77,217,172,.15);border:1px solid rgba(77,217,172,.4);border-radius:8px;padding:8px;color:#4DD9AC;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">🔄 위치 갱신하기</button>
       </div>
     </div>
   </div>
@@ -791,7 +794,7 @@ function updateTogUI() {
   if(isOpen){
     tog.classList.add("on"); lbl.classList.add("on");
     lbl.textContent="지금 영업중 🟢";
-    if(locD) locD.style.display="flex";
+    if(locD) locD.style.display="block";
   } else {
     tog.classList.remove("on"); lbl.classList.remove("on");
     lbl.textContent="영업 마감";
