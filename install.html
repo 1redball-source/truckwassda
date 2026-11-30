@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>트럭왔다 — 앱 설치하기</title>
+
+<!-- 카카오톡/SNS 공유 미리보기 (OG 태그) -->
+<meta property="og:type"        content="website">
+<meta property="og:url"         content="https://truckwassda.vercel.app/install">
+<meta property="og:title"       content="트럭왔다 🚚 — 앱 설치하기">
+<meta property="og:description" content="내 주변 푸드트럭 위치를 실시간으로 확인하세요. 홈 화면에 추가하면 앱처럼 사용할 수 있어요!">
+<meta property="og:image"       content="https://truckwassda.vercel.app/icon-512.png">
+<meta name="twitter:card"       content="summary">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -387,7 +395,7 @@
   </div>
 
   <!-- 버튼들 -->
-  <a href="foodtruck-customer-map.html" class="open-btn" id="openBtn">
+  <a href="https://truckwassda.vercel.app/" class="open-btn" id="openBtn">
     🚚 트럭왔다 바로 열기
     <span class="open-btn-sub">탭하면 앱이 열려요</span>
   </a>
@@ -426,7 +434,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  var APP_URL = 'https://truckwassda.netlify.app/foodtruck-customer-map.html';
+  var APP_URL = 'https://truckwassda.vercel.app/';
 
   /* ── 기기 감지 ── */
   var isIOS     = /iPad|iPhone|iPod/.test(navigator.userAgent);

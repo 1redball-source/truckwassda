@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/install", "destination": "/install.html" },
+    { "source": "/map",     "destination": "/foodtruck-customer-map.html" },
+    { "source": "/owner",   "destination": "/foodtruck-owner-kakao.html" },
+    { "source": "/admin",   "destination": "/foodtruck-admin.html" }
+  ]
+}
