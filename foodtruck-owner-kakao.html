@@ -192,6 +192,13 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
         <div style="font-size:11px;color:rgba(255,255,255,.35);margin-top:3px">켜고/끄기</div>
       </div>
       </div>
+      <div id="locDisplay" onclick="getLocation()" style="display:none;margin-top:12px;background:rgba(255,255,255,.08);border-radius:12px;padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:8px">
+        <span style="font-size:18px">📍</span>
+        <div>
+          <div id="locT" style="font-size:13px;font-weight:700;color:#4DD9AC">위치 미설정</div>
+          <div id="locS" style="font-size:11px;color:rgba(255,255,255,.45);margin-top:2px">탭해서 현재 위치 등록</div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -212,13 +219,6 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
         <div id="simpleTime" style="font-size:12px;font-weight:700;color:var(--text)">-</div>
       </div>
       <button class="edit-btn" onclick="toggleEditMode()">✏️ 메뉴·정보 수정하기</button>
-      <div class="loc-display" style="margin-top:10px;cursor:pointer" onclick="getLocation()">
-        <span style="font-size:22px">📍</span>
-        <div>
-          <div class="loc-t1" id="locT">위치 미설정</div>
-          <div class="loc-t2" id="locS">탭해서 현재 위치 등록</div>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -787,12 +787,15 @@ function save() { saveAll(); }
 function updateTogUI() {
   var tog=document.getElementById("mainTog");
   var lbl=document.getElementById("togLbl");
+  var locD=document.getElementById("locDisplay");
   if(isOpen){
     tog.classList.add("on"); lbl.classList.add("on");
     lbl.textContent="지금 영업중 🟢";
+    if(locD) locD.style.display="flex";
   } else {
     tog.classList.remove("on"); lbl.classList.remove("on");
     lbl.textContent="영업 마감";
+    if(locD) locD.style.display="none";
   }
 }
 
