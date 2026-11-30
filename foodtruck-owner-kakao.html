@@ -576,6 +576,13 @@ document.getElementById("mainTog").addEventListener("click", function() {
   } else {
     saveAll(isOpen ? "🟢 영업 시작! 손님들에게 알려졌어요" : "⚫ 영업 마감됐어요");
   }
+
+  /* 영업 켤 때 자동 종료 타이머 설정, 끌 때 취소 */
+  if (isOpen) {
+    scheduleAutoOff();
+  } else {
+    if (autoOffTimer) { clearTimeout(autoOffTimer); autoOffTimer = null; }
+  }
 });
 
 /* GPS - 위치 가져오기 + 주소 변환 */
@@ -925,6 +932,51 @@ setInterval(function(){
   var m=Math.floor((Date.now()-openStart)/60000);
   document.getElementById("st").textContent=Math.floor(m/60)+"h "+(m%60)+"m";
 },30000);
+
+/* ════════════════════════════════
+   영업 종료 시간 자동 오프
+════════════════════════════════ */
+var autoOffTimer = null;
+
+function scheduleAutoOff() {
+  /* 기존 타이머 취소 */
+  if (autoOffTimer) { clearTimeout(autoOffTimer); autoOffTimer = null; }
+
+  if (!isOpen) return;
+
+  var ctVal = document.getElementById("ct").value; /* 예: "21:00" */
+  if (!ctVal) return;
+
+  var now = new Date();
+  var parts = ctVal.split(":");
+  var closeH = parseInt(parts[0]);
+  var closeM = parseInt(parts[1]);
+
+  /* 오늘 종료 시각 */
+  var closeTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), closeH, closeM, 0);
+
+  /* 이미 지났으면 → 다음날 같은 시각 (야간 영업 고려) */
+  if (closeTime <= now) closeTime.setDate(closeTime.getDate() + 1);
+
+  var msLeft = closeTime - now;
+  if (msLeft > 24 * 60 * 60 * 1000) return; /* 24시간 초과 → 비정상, 무시 */
+
+  autoOffTimer = setTimeout(function() {
+    if (!isOpen) return; /* 이미 꺼졌으면 무시 */
+    isOpen = false;
+    openStart = null;
+    updateTogUI();
+    if (truckRef) {
+      truckRef.set({ isOpen: false, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    }
+    toast("⏰ 영업 종료 시간이 되어 자동으로 마감됐어요");
+  }, msLeft);
+}
+
+/* 종료 시각 변경 시 타이머 재설정 */
+document.getElementById("ct").addEventListener("change", function() {
+  if (isOpen) scheduleAutoOff();
+});
 </script>
 </body>
 </html>
