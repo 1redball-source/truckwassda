@@ -559,7 +559,7 @@ document.getElementById("mainTog").addEventListener("click", function() {
         // GPS 거부됐으면 그냥 저장 (위치 null)
         toast("⚠️ 위치 권한 없이 영업 시작됩니다");
         saveAll("🟢 영업 시작! (위치 미등록)");
-      }, { timeout: 8000, maximumAge: 60000 });
+      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
     } else {
       saveAll("🟢 영업 시작! 손님들에게 알려졌어요");
     }
@@ -621,7 +621,7 @@ document.getElementById("gpsBtn").addEventListener("click", function() {
     }
     fetchAddr(2); // 최대 2번 재시도
 
-  }, function() { toast("위치 권한을 허용해주세요"); });
+  }, function() { toast("위치 권한을 허용해주세요"); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
 });
 
 /* 메뉴 추가 - onclick으로 처리 */
