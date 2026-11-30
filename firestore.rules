@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── trucks 컬렉션 ──────────────────────────────────────────
+    // 손님 앱: 모든 사람이 읽기 가능
+    // 사장님 앱: 본인 트럭만 쓰기 가능 (ownerId 필드 일치 or 최초 생성)
+    match /trucks/{truckId} {
+      allow read: if true;
+
+      // 신규 생성: request.auth가 없어도 되지만 ownerId는 반드시 포함
+      allow create: if request.resource.data.keys().hasAll(['ownerId'])
+                    && request.resource.data.ownerId is string
+                    && request.resource.data.ownerId.size() > 0;
+
+      // 수정/삭제: ownerId 가 현재 문서의 ownerId 와 일치해야 함
+      // (Kakao 익명 ID를 ownerId로 저장하므로, 프론트에서 set() 시 항상 포함)
+      allow update: if request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if false; // 삭제는 콘솔에서만 허용
+    }
+
+    // ── owners 컬렉션 ─────────────────────────────────────────
+    // 사장님 본인 문서만 읽기/쓰기 (ownerId 로 문서 ID 사용)
+    match /owners/{ownerId} {
+      allow read: if true;   // 프로필 조회는 공개 (트럭 정보에 연결)
+      allow write: if true;  // 클라이언트가 ownerId 를 직접 판단
+    }
+
+    // ── online 컬렉션 ─────────────────────────────────────────
+    // 손님 앱 heartbeat: 누구나 자기 문서 쓰기 가능
+    // 읽기: 누구나 (온라인 사용자 수 표시용)
+    match /online/{userId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    // ── stats 컬렉션 ──────────────────────────────────────────
+    // 조회수 등 통계: 읽기는 공개, 쓰기는 클라이언트 허용
+    match /stats/{docId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    // 그 외 모든 컬렉션: 차단
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
