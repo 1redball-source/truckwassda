@@ -545,6 +545,7 @@ document.getElementById("mainTog").addEventListener("click", function() {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(function(p) {
         lat = p.coords.latitude; lng = p.coords.longitude;
+        toast("📍 GPS: "+lat.toFixed(4)+","+lng.toFixed(4));
         // 역지오코딩
         fetch("https://dapi.kakao.com/v2/local/geo/coord2address.json?x="+lng+"&y="+lat, {
           headers: { "Authorization": "KakaoAK 3c6a2aec9ae41201acea5f3f29240a98" }
@@ -562,9 +563,8 @@ document.getElementById("mainTog").addEventListener("click", function() {
           locationAddress = lat.toFixed(6)+","+lng.toFixed(6);
           saveAll("🟢 영업 시작! 손님들에게 알려졌어요");
         });
-      }, function() {
-        // GPS 거부됐으면 그냥 저장 (위치 null)
-        toast("⚠️ 위치 권한 없이 영업 시작됩니다");
+      }, function(err) {
+        toast("⚠️ GPS 오류: "+err.code+" "+err.message);
         saveAll("🟢 영업 시작! (위치 미등록)");
       }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
     } else {
