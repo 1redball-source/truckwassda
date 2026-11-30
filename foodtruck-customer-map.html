@@ -1334,11 +1334,11 @@ function recordVisit(role) {
         lastSeen: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true });
 
-    // 5분마다 lastSeen 갱신 (접속중 표시 유지)
+    // 10분마다 lastSeen 갱신 (접속중 표시 유지)
     setInterval(function(){
       firebase.firestore().collection("online").doc(uid)
         .set({ role: role, lastSeen: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
-    }, 5 * 60 * 1000);
+    }, 10 * 60 * 1000);
 
   } catch(e) { console.warn("통계 기록 실패:", e.message); }
 }
