@@ -416,9 +416,8 @@ function checkApprovalForUser(uid, nickname, avatar, token) {
       }
     })
     .catch(function(e) {
-      /* 오류시 일단 입장 허용 */
-      showMain();
-      loadData();
+      toast("네트워크 오류. 다시 시도해주세요.");
+      showLogin();
     });
 }
 
