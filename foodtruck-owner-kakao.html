@@ -103,19 +103,6 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 .detail-wrap.on{visibility:visible;height:auto;overflow:visible}
 .approved-badge{display:inline-block;background:var(--green-light);color:var(--green);font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;margin-left:8px}
 
-/* ── 영업신고증 업로드 ── */
-.reg-section{background:var(--white);border-radius:var(--r);padding:20px;margin:12px 16px 0}
-.upload-area{border:2px dashed #DDD;border-radius:14px;padding:24px 16px;text-align:center;cursor:pointer;transition:all .2s;position:relative;background:var(--bg)}
-.upload-area:hover{border-color:var(--teal);background:var(--teal-light)}
-.upload-area.done{border-style:solid;border-color:var(--green);background:var(--green-light)}
-.upload-area input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
-.upload-icon{font-size:28px;margin-bottom:8px}
-.upload-ttl{font-size:13px;font-weight:700;margin-bottom:4px}
-.upload-sub{font-size:11px;color:var(--hint)}
-.upload-preview{display:none;margin-top:10px;border-radius:10px;overflow:hidden;max-height:160px}
-.upload-preview.show{display:block}
-.upload-preview img{width:100%;object-fit:cover}
-.reg-warn{background:#FFF9D6;border-radius:12px;padding:12px 14px;font-size:12px;color:#806000;line-height:1.6;margin-top:12px;display:flex;gap:8px}
 /* 개인정보 처리방침 링크 */
 .privacy-link{display:block;text-align:center;font-size:11px;color:var(--hint);padding:8px 0;text-decoration:none}
 .privacy-link span{color:var(--teal)}
@@ -148,22 +135,6 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
   <div class="login-title">승인 대기 중이에요</div>
   <div class="login-desc" id="pendingName" style="margin-bottom:16px"></div>
   <div class="login-desc">관리자가 승인하면<br>바로 이용할 수 있어요<br><br>승인까지 보통 24시간 이내예요</div>
-
-  <!-- 영업신고증 업로드 -->
-  <div style="width:100%;margin-top:24px">
-    <div style="font-size:13px;color:rgba(255,255,255,.5);margin-bottom:10px;text-align:center">📄 영업신고증을 첨부하면 더 빠르게 승인돼요</div>
-    <div class="upload-area" id="pendingUpload" onclick="document.getElementById('regFile').click()" style="background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)">
-      <input type="file" id="regFile" accept="image/*,.pdf" onchange="handleRegFile(this)">
-      <div class="upload-icon">📋</div>
-      <div class="upload-ttl" style="color:white">영업신고증 업로드</div>
-      <div class="upload-sub">JPG, PNG, PDF · 최대 10MB</div>
-      <div class="upload-preview" id="regPreview"><img id="regPreviewImg" src="" alt=""></div>
-    </div>
-    <div class="reg-warn" style="background:rgba(255,255,255,.08);color:rgba(255,255,255,.5)">
-      <span>⚠️</span>
-      <span>허위 서류 제출 시 서비스 이용이 영구 제한될 수 있어요</span>
-    </div>
-  </div>
 
   <button class="kakao-btn" style="background:rgba(255,255,255,.1);color:rgba(255,255,255,.6);margin-top:24px" onclick="checkApproval()">
     🔄 승인 여부 확인하기
@@ -863,63 +834,6 @@ function showLogin() {
   document.getElementById("mainWrap").style.display="none";
 }
 
-/* ── 영업신고증 업로드 처리 ── */
-function handleRegFile(input) {
-  var file = input.files[0];
-  if (!file) return;
-
-  var area = document.getElementById('pendingUpload');
-  area.querySelector('.upload-icon').textContent = '⏳';
-  area.querySelector('.upload-ttl').textContent = '변환 중...';
-
-  if (!userId) { toast('로그인 후 이용해주세요'); return; }
-
-  /* 파일 크기 체크 (1.5MB 이하) */
-  if (file.size > 1.5 * 1024 * 1024) {
-    area.querySelector('.upload-icon').textContent = '❌';
-    area.querySelector('.upload-ttl').textContent = '파일이 너무 커요 (1.5MB 이하)';
-    toast('❌ 파일 크기를 1.5MB 이하로 줄여서 다시 시도해주세요');
-    return;
-  }
-
-  /* FileReader로 Base64 변환 후 Firestore 저장 */
-  var reader = new FileReader();
-  reader.onload = function(e) {
-    var base64Data = e.target.result; // data:image/jpeg;base64,....
-
-    /* 이미지 미리보기 */
-    if (file.type.startsWith('image/')) {
-      document.getElementById('regPreviewImg').src = base64Data;
-      document.getElementById('regPreview').classList.add('show');
-    }
-
-    /* Firestore에 Base64로 저장 */
-    db.collection('owners').doc(userId).set({
-      regFileUploaded: true,
-      regFileName: file.name,
-      regFileType: file.type,
-      regFileBase64: base64Data,
-      regFileUploadedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true }).then(function() {
-      area.classList.add('done');
-      area.querySelector('.upload-icon').textContent = '✅';
-      area.querySelector('.upload-ttl').textContent = '업로드 완료!';
-      toast('📄 서류 첨부 완료! 관리자 검토 후 빠르게 승인될 거예요 😊');
-    }).catch(function(err) {
-      area.querySelector('.upload-icon').textContent = '❌';
-      area.querySelector('.upload-ttl').textContent = '저장 실패 - 다시 시도해주세요';
-      toast('저장 실패: ' + err.message);
-    });
-  };
-
-  reader.onerror = function() {
-    area.querySelector('.upload-icon').textContent = '❌';
-    area.querySelector('.upload-ttl').textContent = '파일 읽기 실패';
-    toast('❌ 파일을 읽을 수 없어요. 다시 시도해주세요');
-  };
-
-  reader.readAsDataURL(file);
-}
 
 function toast(msg) {
   var t=document.getElementById("toast");
