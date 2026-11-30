@@ -212,6 +212,13 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
         <div id="simpleTime" style="font-size:12px;font-weight:700;color:var(--text)">-</div>
       </div>
       <button class="edit-btn" onclick="toggleEditMode()">✏️ 메뉴·정보 수정하기</button>
+      <div class="loc-display" style="margin-top:10px;cursor:pointer" onclick="getLocation()">
+        <span style="font-size:22px">📍</span>
+        <div>
+          <div class="loc-t1" id="locT">위치 미설정</div>
+          <div class="loc-t2" id="locS">탭해서 현재 위치 등록</div>
+        </div>
+      </div>
     </div>
   </div>
 
