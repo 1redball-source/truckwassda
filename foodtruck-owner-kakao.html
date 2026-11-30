@@ -579,7 +579,7 @@ document.getElementById("mainTog").addEventListener("click", function() {
 });
 
 /* GPS - 위치 가져오기 + 주소 변환 */
-document.getElementById("gpsBtn").addEventListener("click", function() {
+function getLocation() {
   if (!navigator.geolocation) { toast("GPS 미지원"); return; }
   toast("📡 위치 가져오는 중...");
   navigator.geolocation.getCurrentPosition(function(p) {
@@ -608,6 +608,7 @@ document.getElementById("gpsBtn").addEventListener("click", function() {
           document.getElementById("locT").textContent = locationAddress;
           document.getElementById("locS").textContent = "방금 업데이트됨 · GPS 기반";
           toast("📍 위치 확인 완료!");
+          if (isOpen) saveAll();
         } else if (retry > 0) {
           setTimeout(function(){ fetchAddr(retry-1); }, 1000);
         } else {
@@ -631,8 +632,8 @@ document.getElementById("gpsBtn").addEventListener("click", function() {
     }
     fetchAddr(2); // 최대 2번 재시도
 
-  }, function() { toast("위치 권한을 허용해주세요"); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
-});
+  }, function(err) { toast("위치 권한을 허용해주세요 ("+err.code+")"); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+}
 
 /* 메뉴 추가 - onclick으로 처리 */
 
