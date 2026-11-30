@@ -539,8 +539,8 @@ document.getElementById("mainTog").addEventListener("click", function() {
   if (isOpen && !openStart) openStart = Date.now();
   updateTogUI();
 
-  // 영업 시작인데 GPS 위치가 없으면 자동으로 GPS 취득
-  if (turningOn && lat === null) {
+  // 영업 시작할 때 항상 GPS 새로 취득 (캐시 무시)
+  if (turningOn) {
     toast("📡 위치 가져오는 중...");
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(function(p) {
