@@ -404,6 +404,7 @@ function csToggleAll() {
     <button class="tab on"  onclick="goTab('home',this)">🏠 홈</button>
     <button class="tab"     onclick="goTab('map',this)">🗺️ 지도</button>
     <button class="tab"     onclick="goTab('fav',this)">❤️ 찜목록</button>
+    <button class="tab"     onclick="goTab('schedule',this)">📅 오션시티</button>
   </div>
 </div>
 
@@ -474,10 +475,17 @@ function csToggleAll() {
   <div class="spacer"></div>
 </div>
 
+<!-- 오션시티 스케줄 -->
+<div class="page" id="page-schedule">
+  <div id="sc-root"></div>
+  <div class="spacer"></div>
+</div>
+
 <nav class="bnav">
   <button class="nitem on" onclick="goTab('home',this);setNav(this)"><span class="nicon">🏠</span><span class="nlbl">홈</span></button>
   <button class="nitem"    onclick="goTab('map',this);setNav(this)"><span class="nicon">🗺️</span><span class="nlbl">지도</span></button>
   <button class="nitem"    onclick="goTab('fav',this);setNav(this)"><span class="nicon">❤️</span><span class="nlbl">찜목록</span></button>
+  <button class="nitem"    onclick="goTab('schedule',this);setNav(this)"><span class="nicon">📅</span><span class="nlbl">오션시티</span></button>
 </nav>
 
 <!-- ── 스플래시 스크린 ── -->
@@ -1059,9 +1067,108 @@ function goTab(name,el){
     document.getElementById("page-map").classList.remove("on");
     var p=document.getElementById("page-"+name);if(p)p.classList.add("on");
     if(name==="fav")renderFav();
+    if(name==="schedule")renderSchedule();
   }
 }
 function setNav(el){document.querySelectorAll(".nitem").forEach(function(n){n.classList.remove("on");});el.classList.add("on");}
+
+/* ── 오션시티 스케줄 ── */
+var SC_RENDERED=false;
+var SC_TRUCKS={
+  1:[
+    {name:'전설의곱창',emoji:'🥓',color:'#c0392b',badge:'fixed',badgeText:'고정',phone:'010-8529-7460',meta:'매주 월요일 고정'},
+    {name:'타코야끼',emoji:'🐙',color:'#e06b2a',badge:'fixed',badgeText:'고정',phone:null,meta:'월·목 고정 운영'},
+    {name:'알럽탕수육',emoji:'🍖',color:'#8e5c2a',badge:'interval',badgeText:'월 1~2회',phone:'010-9644-8823',meta:'가끔 방문'}
+  ],
+  2:[
+    {name:'명품닭꼬치',emoji:'🍢',color:'#d4a017',badge:'interval',badgeText:'2~3주 간격',phone:'010-4021-8202',meta:'화요일 고정 · 2~3주 간격'},
+    {name:'순대',emoji:'🔥',color:'#6b4c3b',badge:null,phone:null,meta:'랜덤 운영 · 인스타 참고'}
+  ],
+  3:[
+    {name:'순대',emoji:'🔥',color:'#6b4c3b',badge:null,phone:null,meta:'실제 가장 자주 옴'},
+    {name:'한옥닭꼬치',emoji:'🍢',color:'#d4a017',badge:'interval',badgeText:'2~3주 간격',phone:null,meta:'2~3주 간격 운영'},
+    {name:'타코야끼',emoji:'🐙',color:'#e06b2a',badge:null,phone:null,meta:'가끔 출몰'}
+  ],
+  4:[
+    {name:'바베큐 (통닭·삼겹·오리)',emoji:'🍗',color:'#c0392b',badge:'fixed',badgeText:'고정',phone:'010-2559-0806',meta:'목요일 거의 매주'},
+    {name:'타코야끼',emoji:'🐙',color:'#e06b2a',badge:'fixed',badgeText:'고정',phone:null,meta:'월·목 고정'}
+  ],
+  5:[
+    {name:'순대',emoji:'🔥',color:'#6b4c3b',badge:'fixed',badgeText:'최다',phone:null,meta:'금요일 가장 자주 옴'},
+    {name:'알럽탕수육',emoji:'🍖',color:'#8e5c2a',badge:'fixed',badgeText:'고정',phone:'010-9644-8823',meta:'공지 기준 금요일 고정'},
+    {name:'바베큐',emoji:'🍗',color:'#c0392b',badge:null,phone:'010-2559-0806',meta:'가끔'}
+  ],
+  6:[
+    {name:'닭강정',emoji:'🍗',color:'#e85d28',badge:'fixed',badgeText:'고정',phone:'010-8554-1629',meta:'토요일 압도적 1위 · 거의 매주'}
+  ],
+  0:[
+    {name:'보쌈+실비김치',emoji:'🥬',color:'#2d9e6b',badge:'new',badgeText:'NEW',phone:null,meta:'매주 일요일 예정 · 사골 서비스'}
+  ]
+};
+var SC_DAYS=[{l:'월',d:1},{l:'화',d:2},{l:'수',d:3},{l:'목',d:4},{l:'금',d:5},{l:'토',d:6},{l:'일',d:0}];
+
+function renderSchedule(){
+  var root=document.getElementById('sc-root');
+  if(SC_RENDERED)return;
+  SC_RENDERED=true;
+  var today=new Date().getDay();
+  var html='<div style="padding:0 0 8px">';
+  // 요일 탭
+  html+='<div style="display:flex;gap:6px;overflow-x:auto;padding:14px 16px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch">';
+  SC_DAYS.forEach(function(x){
+    var isTod=x.d===today;
+    var style='flex-shrink:0;padding:7px 14px;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer;border:1.5px solid;font-family:inherit;white-space:nowrap;transition:all .15s;';
+    if(isTod) style+='background:var(--yellow-dark,#F5A623);color:#fff;border-color:var(--yellow-dark,#F5A623)';
+    else style+='background:var(--white,#fff);color:var(--hint,#aaa);border-color:#F0F0F0';
+    html+='<button id="sc-tab-'+x.d+'" style="'+style+'" onclick="scSelectDay('+x.d+')">'+x.l+'요일</button>';
+  });
+  html+='</div>';
+  // 각 요일 패널
+  SC_DAYS.forEach(function(x){
+    var trucks=SC_TRUCKS[x.d]||[];
+    var disp=x.d===today?'block':'none';
+    html+='<div id="sc-panel-'+x.d+'" style="display:'+disp+';padding:14px 16px">';
+    if(x.d===3) html+='<div style="background:#FFF8E6;border:1px solid #F5A623;border-radius:10px;padding:10px 14px;font-size:12px;color:#c47d00;margin-bottom:12px;display:flex;gap:7px">⚠️ 공지엔 닭꼬치 담당이지만 실제로는 순대가 훨씬 자주 와요.</div>';
+    if(x.d===0) html+='<div style="background:#EEF9F4;border:1px solid #2d9e6b;border-radius:10px;padding:10px 14px;font-size:12px;color:#1a7a50;margin-bottom:12px;display:flex;gap:7px">🆕 11월 29일 첫 등장. 매주 일요일 올 예정이라고 해요.</div>';
+    if(!trucks.length){
+      html+='<div style="text-align:center;padding:48px 0;color:var(--hint,#aaa)"><div style="font-size:40px;margin-bottom:10px">😴</div><div style="font-weight:700">트럭 없음</div></div>';
+    } else {
+      trucks.forEach(function(t){
+        var badge='';
+        if(t.badge==='new') badge='<span style="display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;background:#2d9e6b;color:#fff;margin-left:6px">'+t.badgeText+'</span>';
+        else if(t.badge==='fixed') badge='<span style="display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;background:#FFF3E8;color:#E07B00;border:1px solid #E07B00;margin-left:6px">'+t.badgeText+'</span>';
+        else if(t.badge==='interval') badge='<span style="display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;background:#F5F5F5;color:#888;margin-left:6px">'+t.badgeText+'</span>';
+        var phone=t.phone?'<div style="font-size:12px;color:var(--hint,#aaa);margin-top:5px">📞 '+t.phone+'</div>':'';
+        html+='<div style="background:var(--white,#fff);border-radius:14px;border:1px solid #F0F0F0;overflow:hidden;display:flex;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.06)">';
+        html+='<div style="width:5px;flex-shrink:0;background:'+t.color+'"></div>';
+        html+='<div style="padding:14px 16px;display:flex;align-items:center;gap:12px;flex:1">';
+        html+='<div style="font-size:28px;line-height:1;flex-shrink:0">'+t.emoji+'</div>';
+        html+='<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700;display:flex;align-items:center;flex-wrap:wrap">'+t.name+badge+'</div>';
+        html+='<div style="font-size:12px;color:var(--sub,#888);margin-top:3px">'+t.meta+'</div>'+phone+'</div>';
+        html+='</div></div>';
+      });
+    }
+    html+='<div style="font-size:11px;color:var(--hint,#aaa);text-align:center;margin-top:8px;line-height:1.6">운영 사정에 따라 변경될 수 있어요 · 오후 4시 이후 116동 앞 🚚</div>';
+    html+='</div>';
+  });
+  html+='</div>';
+  root.innerHTML=html;
+}
+
+function scSelectDay(dow){
+  SC_DAYS.forEach(function(x){
+    var tab=document.getElementById('sc-tab-'+x.d);
+    var panel=document.getElementById('sc-panel-'+x.d);
+    var isSel=x.d===dow;
+    var isTod=x.d===new Date().getDay();
+    if(tab){
+      if(isSel){tab.style.background='var(--yellow-dark,#F5A623)';tab.style.color='#fff';tab.style.borderColor='var(--yellow-dark,#F5A623)';}
+      else if(isTod){tab.style.background='var(--white,#fff)';tab.style.color='var(--yellow-dark,#F5A623)';tab.style.borderColor='var(--yellow-dark,#F5A623)';}
+      else{tab.style.background='var(--white,#fff)';tab.style.color='var(--hint,#aaa)';tab.style.borderColor='#F0F0F0';}
+    }
+    if(panel)panel.style.display=isSel?'block':'none';
+  });
+}
 
 function gotoMap(id){
   closeSheet();
