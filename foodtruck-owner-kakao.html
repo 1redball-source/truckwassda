@@ -213,6 +213,11 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 
 
   <div class="sc">
+    <div class="sc-ttl">📞 전화 주문 번호</div>
+    <input type="tel" id="truckPhone" placeholder="010-0000-0000 (입력하면 손님앱에 전화주문 버튼 표시)" maxlength="15" style="width:100%;padding:13px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;box-sizing:border-box;outline:none">
+  </div>
+
+  <div class="sc">
     <div class="sc-ttl">📢 공지사항</div>
     <textarea class="ntarea" id="notice" placeholder="오늘 공지를 입력해주세요"></textarea>
   </div>
@@ -700,6 +705,7 @@ function loadData() {
       console.log("불러온 데이터:", JSON.stringify(d).substring(0,200));
 
       if (d.name)      document.getElementById("truckName").value = d.name;
+      if (d.phone)     document.getElementById("truckPhone").value = d.phone;
       if (d.openTime)  document.getElementById("ot").value = d.openTime;
       if (d.closeTime) document.getElementById("ct").value = d.closeTime;
       if (d.notice)    document.getElementById("notice").value = d.notice;
@@ -793,6 +799,7 @@ function saveAll(msg) {
     openUntil:        calcOpenUntil(),
     menu:             menu,
     categories:       cats,
+    phone:            document.getElementById("truckPhone").value.trim(),
     notice:           document.getElementById("notice").value.trim(),
     updatedAt:        firebase.firestore.FieldValue.serverTimestamp(),
     operatingMinutes: elapsed,

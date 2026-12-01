@@ -859,8 +859,7 @@ window.openSheet = id => {
     ${t.notice?`<div class="ssec">📢 오늘의 공지</div><div class="notice">${t.notice}</div>`:""}
     <div class="ssec">🍽️ 오늘의 메뉴</div>
     <table class="mtable">${(t.menu||[]).map(m=>`<tr><td>${m.name}</td><td>${m.price.toLocaleString()}원</td></tr>`).join("")}</table>
-    ${t.phone?`<a href="tel:${t.phone.replace(/[^0-9]/g,'')}" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;border-radius:14px;border:none;background:#FF5500;color:white;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;margin-top:16px;text-decoration:none">📞 전화 주문 픽업</a>`:""}
-    ${t.lat&&t.lng?`<button onclick="gotoMap('${t.id}')" style="width:100%;padding:14px;border-radius:14px;border:none;background:var(--teal);color:white;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;margin-top:${t.phone?'10px':'16px'}">🗺️ 지도에서 위치 보기</button>`:""}
+    ${t.phone?`<a href="tel:${t.phone.replace(/[^0-9]/g,'')}" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;border-radius:14px;border:none;background:#FF5500;color:white;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;margin-top:16px;text-decoration:none">📞 전화 주문 픽업</a>`:`<div style="margin-top:16px;padding:12px 14px;border-radius:12px;background:var(--bg2,#f5f5f0);text-align:center;font-size:13px;color:var(--sub)">📵 전화 주문 미운영</div>`}
   `;
   document.getElementById("ov").classList.add("open");
   document.getElementById("sh").classList.add("open");
