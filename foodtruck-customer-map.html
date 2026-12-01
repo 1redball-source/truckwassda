@@ -584,7 +584,7 @@ var BGMAP={ty:"background:#FFF9D6",tr:"background:#FFE8E8",tb:"background:#E8F0F
 var trucks=[],filter="all",favs=JSON.parse(safeGet("tw_fav")||"[]");
 var myLat=null,myLng=null,kmap=null,marks=[];
 /* 두산위브더제니스 오션시티 앵커 */
-var ANCHOR_LAT=35.1579, ANCHOR_LNG=129.0597;
+var ANCHOR_LAT=35.1277, ANCHOR_LNG=129.0765;
 var ANCHOR_RADIUS=500; /* 500m — 오션시티 아파트 단지 주변 */
 var PROD_MODE=false; /* true 시 반경 밖 트럭 완전히 숨김 */
 var prevTruckStatus={};
@@ -693,7 +693,7 @@ setInterval(function() {
 function onKakaoSDKLoaded() {
   kakao.maps.load(function(){
     kmap = new kakao.maps.Map(document.getElementById("kakaoMap"), {
-      center: new kakao.maps.LatLng(35.1579, 129.0597), level: 4
+      center: new kakao.maps.LatLng(35.1277, 129.0765), level: 4
     });
     if (trucks.length > 0) drawMarkers();
     // 지도 탭이 이미 열려있으면 resize
@@ -1082,12 +1082,12 @@ function goTab(name,el){
     setTimeout(function(){
       if(kmap){
         kakao.maps.event.trigger(kmap,"resize");
-        kmap.setCenter(new kakao.maps.LatLng(myLat||35.1579,myLng||129.0597));
+        kmap.setCenter(new kakao.maps.LatLng(myLat||35.1277,myLng||129.0765));
         if(trucks.length>0) drawMarkers();
       } else if(typeof kakao !== "undefined" && kakao.maps){
         kakao.maps.load(function(){
           kmap = new kakao.maps.Map(document.getElementById("kakaoMap"),{
-            center: new kakao.maps.LatLng(myLat||35.1579,myLng||129.0597), level:4
+            center: new kakao.maps.LatLng(myLat||35.1277,myLng||129.0765), level:4
           });
           if(trucks.length>0) drawMarkers();
         });
@@ -1394,7 +1394,7 @@ function hash(s){let h=0;for(const c of s)h=(Math.imul(31,h)+c.charCodeAt(0))|0;
 function demo() {
   return [
     {id:"d1",name:"꼬마김밥 달인",isOpen:true,categories:["분식"],
-     lat:35.1579,lng:129.0597,phone:"01012345678",
+     lat:35.1277,lng:129.0765,phone:"01012345678",
      location:"서면역 2번 출구 앞",openTime:"11:00",closeTime:"21:00",
      notice:"오늘 순대 조기 품절 예정 🙏",
      menu:[{name:"꼬마김밥",price:3000},{name:"즉석떡볶이",price:4000},{name:"순대",price:3500}]},
