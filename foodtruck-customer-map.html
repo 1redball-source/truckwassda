@@ -262,40 +262,6 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
   50%     { opacity: 1; }
 }
 
-/* ── 동의 팝업 ── */
-.consent-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10000;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .3s}
-.consent-overlay.open{opacity:1;pointer-events:all}
-.consent-sheet{background:white;border-radius:24px 24px 0 0;width:100%;max-width:430px;padding:8px 0 0;transform:translateY(100%);transition:transform .4s cubic-bezier(.32,.72,0,1);max-height:90vh;overflow-y:auto}
-.consent-overlay.open .consent-sheet{transform:translateY(0)}
-.cs-handle{width:40px;height:4px;background:#DDD;border-radius:2px;margin:0 auto 18px}
-.cs-inner{padding:0 22px 36px}
-.cs-icon{font-size:36px;margin-bottom:12px}
-.cs-title{font-size:19px;font-weight:900;letter-spacing:-.5px;margin-bottom:6px}
-.cs-desc{font-size:13px;color:var(--sub);line-height:1.7;margin-bottom:20px}
-.cs-all{background:var(--text);border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;margin-bottom:12px;transition:background .2s;border:none;width:100%;font-family:inherit;text-align:left}
-.cs-all.ck{background:var(--teal)}
-.cs-all-text{flex:1}
-.cs-all-lbl{color:white;font-size:14px;font-weight:700}
-.cs-all-sub{color:rgba(255,255,255,.6);font-size:11px;margin-top:2px}
-.cs-all-box{width:24px;height:24px;border-radius:7px;border:2px solid rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
-.cs-all.ck .cs-all-box{background:rgba(255,255,255,.3);border-color:transparent}
-.cs-all-box::after{content:'';width:6px;height:10px;border-right:2.5px solid white;border-bottom:2.5px solid white;transform:rotate(45deg) translateY(-1px);opacity:0;transition:opacity .15s}
-.cs-all.ck .cs-all-box::after{opacity:1}
-.cs-items{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
-.cs-item{background:#F8F8F5;border:1.5px solid #EEE;border-radius:12px;padding:13px 14px;display:flex;align-items:flex-start;gap:10px;cursor:pointer;transition:all .2s}
-.cs-item.ck{border-color:var(--teal);background:var(--teal-light)}
-.cs-box{width:22px;height:22px;border-radius:6px;border:2px solid #CCC;flex-shrink:0;display:flex;align-items:center;justify-content:center;margin-top:1px;transition:all .2s}
-.cs-item.ck .cs-box{background:var(--teal);border-color:var(--teal)}
-.cs-box::after{content:'';width:5px;height:9px;border-right:2px solid white;border-bottom:2px solid white;transform:rotate(45deg) translateY(-1px);opacity:0;transition:opacity .15s}
-.cs-item.ck .cs-box::after{opacity:1}
-.cs-lbl{font-size:13px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:6px;margin-bottom:3px;flex-wrap:wrap}
-.cs-req{font-size:10px;background:var(--teal);color:white;padding:2px 6px;border-radius:4px;font-weight:700}
-.cs-opt{font-size:10px;background:#DDD;color:#666;padding:2px 6px;border-radius:4px;font-weight:700}
-.cs-sub{font-size:12px;color:var(--sub);line-height:1.5}
-.cs-link{font-size:11px;color:var(--teal);text-decoration:none;margin-top:4px;display:inline-block;font-weight:600}
-.cs-confirm{width:100%;padding:15px;border-radius:14px;border:none;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;background:var(--teal);color:white;transition:all .2s}
-.cs-confirm:disabled{background:#DDD;color:#AAA;cursor:not-allowed}
-
 /* 거리 배지 */
 .dist-badge{
   display:inline-flex;align-items:center;
@@ -505,55 +471,6 @@ function csToggleAll() {
     <div class="splash-dot active" id="sd1"></div>
     <div class="splash-dot" id="sd2"></div>
     <div class="splash-dot" id="sd3"></div>
-  </div>
-</div>
-
-<!-- ── 동의 팝업 ── -->
-<div class="consent-overlay" id="consentOv">
-  <div class="consent-sheet">
-    <div class="cs-handle"></div>
-    <div class="cs-inner">
-      <div class="cs-icon">🚚</div>
-      <div class="cs-title">트럭왔다 시작하기</div>
-      <div class="cs-desc">서비스 이용을 위해 아래 항목에 동의해 주세요.<br>필수 항목에 동의하셔야 이용 가능합니다.</div>
-
-      <!-- 전체 동의 -->
-      <button class="cs-all" id="csAll" onclick="csToggleAll()">
-        <div class="cs-all-text">
-          <div class="cs-all-lbl">전체 동의하기</div>
-          <div class="cs-all-sub">선택 항목 포함 모두 동의합니다</div>
-        </div>
-        <div class="cs-all-box"></div>
-      </button>
-
-      <div class="cs-items">
-        <div class="cs-item" id="csi1" onclick="csToggle('csi1')">
-          <div class="cs-box"></div>
-          <div style="flex:1">
-            <div class="cs-lbl">개인정보 수집·이용 동의 <span class="cs-req">필수</span></div>
-            <div class="cs-sub">카카오 ID, 닉네임 수집 및 서비스 제공 목적으로 이용</div>
-            <a href="privacy-policy.html" class="cs-link" onclick="event.stopPropagation()">개인정보 처리방침 보기 →</a>
-          </div>
-        </div>
-        <div class="cs-item" id="csi2" onclick="csToggle('csi2')">
-          <div class="cs-box"></div>
-          <div style="flex:1">
-            <div class="cs-lbl">서비스 이용약관 동의 <span class="cs-req">필수</span></div>
-            <div class="cs-sub">트럭왔다 서비스 이용 규칙에 동의합니다</div>
-            <a href="terms-of-service.html" class="cs-link" onclick="event.stopPropagation()">이용약관 보기 →</a>
-          </div>
-        </div>
-        <div class="cs-item" id="csi4" onclick="csToggle('csi4')">
-          <div class="cs-box"></div>
-          <div style="flex:1">
-            <div class="cs-lbl">푸시 알림 수신 동의 <span class="cs-opt">선택</span></div>
-            <div class="cs-sub">찜한 트럭 오픈 소식을 알림으로 받아요 🔔</div>
-          </div>
-        </div>
-      </div>
-
-      <button class="cs-confirm" id="csConfirmBtn" onclick="csConfirm()" disabled>동의하고 시작하기</button>
-    </div>
   </div>
 </div>
 
@@ -1223,7 +1140,7 @@ function splashDone() {
   if (!splash) return;
   splash.classList.add("hide");
   splash.style.pointerEvents = "none";
-  setTimeout(function() { splash.style.display = "none"; checkConsent(); }, 500);
+  setTimeout(function() { splash.style.display = "none"; initPush(); }, 500);
 }
 (function() {
   var dots = ['sd1','sd2','sd3'];
@@ -1244,54 +1161,6 @@ function splashDone() {
     splashDone();
   }, 2000);
 })();
-
-/* ── 동의 팝업 ── */
-var csState = { csi1: false, csi2: false, csi4: false };
-
-function checkConsent() {
-  var ok = safeGet('tw_consent_privacy') === 'true'
-        && safeGet('tw_consent_terms')   === 'true';
-  if (!ok) {
-    setTimeout(function() {
-      var ov = document.getElementById('consentOv');
-      if (ov) { ov.classList.add('open'); document.body.style.overflow = 'hidden'; }
-    }, 300);
-  }
-}
-
-function csToggle(id) {
-  csState[id] = !csState[id];
-  document.getElementById(id).classList.toggle('ck', csState[id]);
-  var allCk = Object.values(csState).every(Boolean);
-  document.getElementById('csAll').classList.toggle('ck', allCk);
-  document.getElementById('csConfirmBtn').disabled = !(csState.csi1 && csState.csi2);
-}
-
-function csToggleAll() {
-  var allCk = Object.values(csState).every(Boolean);
-  var nv = !allCk;
-  Object.keys(csState).forEach(function(k) {
-    csState[k] = nv;
-    document.getElementById(k).classList.toggle('ck', nv);
-  });
-  document.getElementById('csAll').classList.toggle('ck', nv);
-  document.getElementById('csConfirmBtn').disabled = !nv;
-}
-
-function csConfirm() {
-  safeSet('tw_consent_privacy', 'true');
-  safeSet('tw_consent_terms', 'true');
-  safeSet('tw_consent_push', csState.csi4 ? 'true' : 'false');
-  safeSet('tw_consent_date', new Date().toISOString());
-  var ov = document.getElementById('consentOv');
-  if (ov) { ov.classList.remove('open'); document.body.style.overflow = ''; }
-  if (csState.csi4) initPush();
-  // 동의 완료 후 지도로 바로 이동
-  setTimeout(function() {
-    goTab('map', document.querySelectorAll('.tab')[1]);
-    setNav(document.querySelectorAll('.nitem')[1]);
-  }, 300);
-}
 
 /* ── 유틸 ── */
 function minsLeft(t) {
