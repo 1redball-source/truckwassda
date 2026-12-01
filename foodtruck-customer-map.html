@@ -585,7 +585,7 @@ var trucks=[],filter="all",favs=JSON.parse(safeGet("tw_fav")||"[]");
 var myLat=null,myLng=null,kmap=null,marks=[];
 /* 두산위브더제니스 오션시티 앵커 */
 var ANCHOR_LAT=35.1579, ANCHOR_LNG=129.0597;
-var ANCHOR_RADIUS=2000; /* 2km */
+var ANCHOR_RADIUS=500; /* 500m — 오션시티 아파트 단지 주변 */
 var PROD_MODE=false; /* true 시 반경 밖 트럭 완전히 숨김 */
 var prevTruckStatus={};
 
