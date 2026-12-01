@@ -583,6 +583,10 @@ var TRUCK_IMG = 'data:image/png;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST
 var BGMAP={ty:"background:#FFF9D6",tr:"background:#FFE8E8",tb:"background:#E8F0FF",tg:"background:#E8FFE8",tp:"background:#FFE8F8",to:"background:#FFF0E0"};
 var trucks=[],filter="all",favs=JSON.parse(safeGet("tw_fav")||"[]");
 var myLat=null,myLng=null,kmap=null,marks=[];
+/* 두산위브더제니스 오션시티 앵커 */
+var ANCHOR_LAT=35.1579, ANCHOR_LNG=129.0597;
+var ANCHOR_RADIUS=5000; /* 5km */
+var PROD_MODE=false; /* true 시 반경 밖 트럭 완전히 숨김 */
 var prevTruckStatus={};
 
 var firebaseConfig={
@@ -751,7 +755,7 @@ function resolveAddr(lat, lng, truckId, callback) {
   .catch(function(){ addrCache[key] = ""; callback(""); });
 }
 
-/* 거리 계산 (기기 안에서만) */
+/* 거리 계산 (기기 GPS 기준 — 카드 내 거리 표시용) */
 function calcDist(lat2,lng2){
   if(myLat===null||myLng===null||!lat2||!lng2)return null;
   var R=6371000;
@@ -759,6 +763,20 @@ function calcDist(lat2,lng2){
   var dG=(lng2-myLng)*Math.PI/180;
   var a=Math.sin(dL/2)*Math.sin(dL/2)+Math.cos(myLat*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dG/2)*Math.sin(dG/2);
   return Math.round(R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)));
+}
+/* 오션시티 앵커 기준 거리 */
+function calcDistFromAnchor(lat2,lng2){
+  if(!lat2||!lng2)return null;
+  var R=6371000;
+  var dL=(lat2-ANCHOR_LAT)*Math.PI/180;
+  var dG=(lng2-ANCHOR_LNG)*Math.PI/180;
+  var a=Math.sin(dL/2)*Math.sin(dL/2)+Math.cos(ANCHOR_LAT*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dG/2)*Math.sin(dG/2);
+  return Math.round(R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)));
+}
+function isInRange(t){
+  if(!t.lat||!t.lng)return true; // 좌표 없으면 숨기지 않음
+  var d=calcDistFromAnchor(t.lat,t.lng);
+  return d===null||d<=ANCHOR_RADIUS;
 }
 function distLabel(m){
   if(m===null)return null;
@@ -851,6 +869,8 @@ function showInAppNotif(truck, title, body) {
 /* ── 렌더링 ── */
 function render() {
   let list = [...trucks];
+  // 배포 모드: 반경 밖 트럭 완전히 숨김
+  if (PROD_MODE) list = list.filter(t => isInRange(t));
   if (filter === "open")     list = list.filter(t => t.isOpen);
   else if (filter === "near") {
     // 거리순 정렬 (위치 없는 트럭은 뒤로)
@@ -902,8 +922,11 @@ function card(t) {
   const ml  = minsLeft(t.closeTime);
   const bCls = !t.isOpen ? "b-done" : (ml!==null&&ml<=30 ? "b-close" : "b-open");
   const bTxt = !t.isOpen ? "영업 마감" : (ml!==null&&ml<=30 ? `마감 ${ml}분 전` : "영업중");
+  // 오션시티 반경 5km 밖이면 흐리게 (배포 시 PROD_MODE=true로 완전 숨김)
+  const outOfRange = !isInRange(t);
+  const dimStyle = outOfRange ? ' style="opacity:0.35;filter:grayscale(60%)"' : '';
 
-  return `<div class="card" data-id="${t.id}">
+  return `<div class="card" data-id="${t.id}"${dimStyle}>
     <div class="thumb ${bg}">
       ${em ? em : '<img src="' + TRUCK_IMG + '" style="width:80%;height:80%;object-fit:contain">'}
       <div class="badge ${bCls}"><span class="bdot"></span>${bTxt}</div>
