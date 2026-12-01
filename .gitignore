@@ -1,0 +1,9 @@
+# Node
+node_modules/
+functions/node_modules/
+
+# macOS
+.DS_Store
+
+# Firebase
+.firebase/
