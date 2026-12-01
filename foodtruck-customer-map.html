@@ -1369,16 +1369,16 @@ function hash(s){let h=0;for(const c of s)h=(Math.imul(31,h)+c.charCodeAt(0))|0;
 /* ── 데모 데이터 (Firebase 미연결 시) ── */
 function demo() {
   return [
-    {id:"d1",name:"꼬마김밥 달인",isOpen:true,categories:["분식"],
+    {id:"d1",name:"꼬마김밥 달인",isOpen:false,categories:["분식"],
      lat:35.1579,lng:129.0597,
      location:"서면역 2번 출구 앞",openTime:"11:00",closeTime:"21:00",
      notice:"오늘 순대 조기 품절 예정 🙏",
      menu:[{name:"꼬마김밥",price:3000},{name:"즉석떡볶이",price:4000},{name:"순대",price:3500}]},
-    {id:"d2",name:"연탄구이 트럭 오빠",isOpen:true,categories:["고기"],
+    {id:"d2",name:"연탄구이 트럭 오빠",isOpen:false,categories:["고기"],
      lat:35.1595,lng:129.0612,
      location:"서면 롯데백화점 옆",openTime:"16:00",closeTime:"20:30",
      menu:[{name:"삼겹살꼬치",price:5000},{name:"닭갈비꼬치",price:4500}]},
-    {id:"d3",name:"카페 온 더 로드",isOpen:true,categories:["커피"],
+    {id:"d3",name:"카페 온 더 로드",isOpen:false,categories:["커피"],
      lat:35.1562,lng:129.0580,
      location:"전포카페거리 입구",openTime:"09:00",closeTime:"22:00",
      menu:[{name:"아메리카노",price:3500},{name:"라떼",price:4000},{name:"소프트아이스크림",price:2500}]},
