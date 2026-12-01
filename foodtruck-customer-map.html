@@ -605,7 +605,16 @@ function subscribeFirestore() {
   try {
     unsubscribe = firebase.firestore().collection("trucks").orderBy("updatedAt","desc")
       .onSnapshot(function(s) {
-        var newTrucks = s.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
+        var now = Date.now();
+        var newTrucks = s.docs.map(function(d) {
+          var t = Object.assign({id:d.id}, d.data());
+          // openUntil 지났으면 isOpen: false 로 처리 (사장님이 끄는 걸 깜빡해도 자동 마감)
+          if (t.isOpen && t.openUntil) {
+            var until = t.openUntil.toDate ? t.openUntil.toDate() : new Date(t.openUntil);
+            if (until < now) t.isOpen = false;
+          }
+          return t;
+        });
 
         // 찜한 트럭 오픈 감지 → 인앱 알림
         newTrucks.forEach(function(t) {
