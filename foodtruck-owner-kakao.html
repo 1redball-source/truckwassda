@@ -224,6 +224,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
       <img id="photoImg" src="" alt="" style="display:none;width:100%;height:100%;object-fit:cover">
     </div>
     <input type="file" id="photoInput" accept="image/*" style="display:none" onchange="uploadPhoto(this)">
+    <div id="photoProg" style="display:none;height:8px;border-radius:100px;background:var(--line);overflow:hidden;margin:0 0 8px"><div id="photoBar" style="height:100%;width:0;background:var(--teal);border-radius:100px;transition:width .25s"></div></div>
     <div id="photoStatus" style="font-size:12px;color:var(--hint);text-align:center"></div>
   </div>
 
@@ -848,44 +849,30 @@ function addMenuRow(name,price,emoji) {
 ════════════════════════════════ */
 var truckPhotoURL = "";
 
-/* 큰 사진은 긴 변 900px, JPEG 82%로 줄여서 올림 (폰 원본 사진도 OK) */
-function resizePhoto(file, maxSide, quality) {
-  return new Promise(function(resolve, reject) {
-    var url = URL.createObjectURL(file);
-    var img = new Image();
-    img.onload = function() {
-      var w = img.naturalWidth, h = img.naturalHeight;
-      var s = Math.min(1, maxSide / Math.max(w, h));
-      var c = document.createElement("canvas");
-      c.width = Math.round(w * s); c.height = Math.round(h * s);
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      c.toBlob(function(b) { b ? resolve(b) : reject(new Error("사진 변환 실패")); }, "image/jpeg", quality);
-    };
-    img.onerror = function() { URL.revokeObjectURL(url); reject(new Error("사진을 읽을 수 없어요")); };
-    img.src = url;
-  });
-}
-
-function blobToDataURL(blob) {
-  return new Promise(function(resolve, reject) {
-    var r = new FileReader();
-    r.onload = function() { resolve(r.result); };
-    r.onerror = function() { reject(new Error("사진 읽기 실패")); };
-    r.readAsDataURL(blob);
-  });
-}
-
-/* 사진 처리 중에는 '수정 완료' 잠금 (새 사진이 빠진 채 저장되는 것 방지) */
+/* ── 메인 사진: 폰 원본 → 긴 변 760px JPEG로 줄여 Firestore에 바로 저장 ──
+   (Storage 미사용: 업로드 대기/재시도 없이 몇 초 안에 끝나고, 진행률을 단계별로 표시) */
 var photoBusy = false;
 var pendingSaveMsg = null;
+
+function setPhotoProgress(pct, label) {
+  pct = Math.max(0, Math.min(100, Math.round(pct)));
+  var txt = "📤 사진 처리 중 " + pct + "%" + (label ? " · " + label : "");
+  var st = document.getElementById("photoStatus"); if (st) st.textContent = txt;
+  var wrap = document.getElementById("photoProg"); if (wrap) wrap.style.display = "block";
+  var bar = document.getElementById("photoBar"); if (bar) bar.style.width = pct + "%";
+  var btn = document.getElementById("editDoneBtn"); if (btn) btn.textContent = "📤 사진 처리 중 " + pct + "%";
+}
+
 function setPhotoBusy(b) {
   photoBusy = b;
   var btn = document.getElementById("editDoneBtn");
   if (btn) {
     btn.disabled = b;
-    btn.textContent = b ? "📤 사진 처리 중..." : "✅ 수정 완료";
+    if (!b) btn.textContent = "✅ 수정 완료";
     btn.style.opacity = b ? "0.5" : "";
+  }
+  if (!b) {
+    var wrap = document.getElementById("photoProg"); if (wrap) wrap.style.display = "none";
   }
   /* 처리 중에 들어온 저장 요청(영업 토글 등)은 끝난 뒤 한 번 실행 */
   if (!b && pendingSaveMsg !== null) {
@@ -894,44 +881,75 @@ function setPhotoBusy(b) {
   }
 }
 
+function loadImageFromFile(file) {
+  return new Promise(function(resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function() { resolve({img: img, url: url}); };
+    img.onerror = function() { URL.revokeObjectURL(url); reject(new Error("사진을 읽을 수 없어요")); };
+    img.src = url;
+  });
+}
+
+function canvasToDataURL(img, maxSide, quality) {
+  var w = img.naturalWidth, h = img.naturalHeight;
+  var s = Math.min(1, maxSide / Math.max(w, h));
+  var c = document.createElement("canvas");
+  c.width = Math.round(w * s); c.height = Math.round(h * s);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", quality);
+}
+
 function uploadPhoto(input) {
   var file = input.files[0];
+  input.value = "";
   if (!file) return;
   if (!/^image\//.test(file.type)) { toast("이미지 파일만 올릴 수 있어요"); return; }
   if (file.size > 30 * 1024 * 1024) { toast("사진 용량이 너무 커요 (30MB 이하)"); return; }
   if (!userId) { toast("로그인 후 사진을 올릴 수 있어요"); return; }
 
   var status = document.getElementById("photoStatus");
-  status.textContent = "📤 사진 처리 중... (끝나면 '수정 완료'를 누를 수 있어요)";
   setPhotoBusy(true);
+  setPhotoProgress(5, "사진 여는 중");
 
-  resizePhoto(file, 900, 0.82).then(function(blob) {
-    /* 미리보기 */
-    return blobToDataURL(blob).then(function(dataUrl) {
+  /* 렌더링 기회를 주면서 단계별로 진행 (UI가 멈춰 보이지 않게) */
+  var tick = function(ms) { return new Promise(function(r) { setTimeout(r, ms || 30); }); };
+  var LIMIT = 300 * 1024;   /* 문서에 넣을 사진 상한 (손님 앱 로딩 속도 보호) */
+
+  loadImageFromFile(file).then(function(o) {
+    setPhotoProgress(35, "사진 읽는 중");
+    return tick().then(function() { return o; });
+  }).then(function(o) {
+    var tries = [[760, 0.80], [680, 0.72], [600, 0.65], [520, 0.58]];
+    var out = null, i = 0;
+    function step() {
+      if (i >= tries.length || out) return Promise.resolve();
+      setPhotoProgress(45 + i * 12, "크기 줄이는 중");
+      return tick().then(function() {
+        var d = canvasToDataURL(o.img, tries[i][0], tries[i][1]);
+        i++;
+        if (d.length * 0.75 <= LIMIT) out = d;
+        else if (i >= tries.length) out = d;   /* 마지막 시도는 그대로 사용 */
+        return step();
+      });
+    }
+    return step().then(function() { URL.revokeObjectURL(o.url); return out; });
+  }).then(function(dataUrl) {
+    setPhotoProgress(90, "미리보기 만드는 중");
+    return tick().then(function() {
+      if (dataUrl.length * 0.75 > 900 * 1024) throw new Error("사진이 너무 커서 줄일 수 없어요. 다른 사진을 써주세요");
       document.getElementById("photoImg").src = dataUrl;
       document.getElementById("photoImg").style.display = "block";
       document.getElementById("photoPlaceholder").style.display = "none";
-
-      /* Storage 업로드 → 실패하면 줄인 사진을 직접 저장(백업) */
-      var ref = storage.ref("trucks/" + userId + "/photo.jpg");
-      return ref.put(blob, {contentType: "image/jpeg"}).then(function() {
-        return ref.getDownloadURL();
-      }).then(function(url) {
-        truckPhotoURL = url;
-        status.textContent = "✅ 메인 사진 등록 완료! 아래 저장 버튼을 눌러주세요";
-      }).catch(function(e) {
-        console.warn("Storage 업로드 실패, 직접 저장으로 대체:", e.message);
-        if (dataUrl.length > 700 * 1024) { status.textContent = "❌ 업로드 실패: " + e.message; return; }
-        truckPhotoURL = dataUrl;
-        status.textContent = "✅ 메인 사진 등록 완료! 아래 저장 버튼을 눌러주세요";
-      });
+      truckPhotoURL = dataUrl;
+      setPhotoProgress(100, Math.round(dataUrl.length * 0.75 / 1024) + "KB");
+      status.textContent = "✅ 사진 준비 완료 (" + Math.round(dataUrl.length * 0.75 / 1024) + "KB)! 아래 '수정 완료'를 눌러 저장해 주세요";
     });
   }).catch(function(e) {
     status.textContent = "❌ " + e.message;
   }).then(function() {
     setPhotoBusy(false);
   });
-  input.value = "";
 }
 
 function saveAll(msg) {
