@@ -1,0 +1,93 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ───────── 공통 함수 ─────────
+    function signedIn() { return request.auth != null; }
+
+    // 관리자: kakaoLogin 함수가 admin 클레임을 붙여준 로그인만
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+
+    // 승인된 사장님 본인인지 (승인 취소하면 즉시 효력: owners 문서를 매번 확인)
+    function isApprovedOwner(uid) {
+      return signedIn()
+        && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/owners/$(uid))
+        && get(/databases/$(database)/documents/owners/$(uid)).data.status == 'approved';
+    }
+
+    // 트럭 문서 내용 검사 (이상한 값/너무 큰 값 차단)
+    function validTruck(d) {
+      return d.ownerId is string
+        && d.name is string && d.name.size() <= 60
+        && (!('notice' in d)      || (d.notice is string && d.notice.size() <= 500))
+        && (!('phone' in d)       || (d.phone is string && d.phone.size() <= 20))
+        && (!('menu' in d)        || (d.menu is list && d.menu.size() <= 40))
+        && (!('categories' in d)  || (d.categories is list && d.categories.size() <= 10))
+        && (!('photoURL' in d)    || (d.photoURL is string && d.photoURL.size() <= 750000))
+        && (!('bankName' in d)    || (d.bankName is string && d.bankName.size() <= 20))
+        && (!('bankAccount' in d) || (d.bankAccount is string && d.bankAccount.size() <= 40))
+        && (!('bankHolder' in d)  || (d.bankHolder is string && d.bankHolder.size() <= 20));
+    }
+
+    // ───────── trucks ─────────
+    // 읽기: 손님 앱 공개 / 쓰기: 승인된 본인 트럭 또는 관리자
+    match /trucks/{truckId} {
+      allow read: if true;
+
+      allow create: if isAdmin() || (
+        isApprovedOwner(request.resource.data.ownerId)
+        && truckId == request.resource.data.ownerId
+        && validTruck(request.resource.data)
+        && (!('keepOpen' in request.resource.data) || request.resource.data.keepOpen == false)
+      );
+
+      allow update: if isAdmin() || (
+        isApprovedOwner(resource.data.ownerId)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && validTruck(request.resource.data)
+        && request.resource.data.get('keepOpen', false) == resource.data.get('keepOpen', false)
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ───────── owners (가입/승인 정보, 영업신고증 포함) ─────────
+    // 읽기: 본인 또는 관리자 / 쓰기: 관리자 (가입 생성은 kakaoLogin 함수가 담당)
+    match /owners/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+
+    // ───────── users (손님 푸시 토큰 / 찜 목록) ─────────
+    // 로그인 없는 손님이 쓰므로 필드·크기만 제한. 읽기·삭제는 금지.
+    match /users/{uid} {
+      allow read, delete: if false;
+      allow create, update: if request.resource.data.keys().hasOnly(['fcmToken', 'likedTrucks', 'updatedAt'])
+        && (!('fcmToken' in request.resource.data)
+            || (request.resource.data.fcmToken is string && request.resource.data.fcmToken.size() <= 4096))
+        && (!('likedTrucks' in request.resource.data)
+            || (request.resource.data.likedTrucks is list && request.resource.data.likedTrucks.size() <= 300));
+    }
+
+    // ───────── stats / online (방문 통계) ─────────
+    // 손님 앱이 기록만 함. 읽기는 관리자만.
+    match /stats/{day} {
+      allow read: if isAdmin();
+      allow create, update: if request.resource.data.keys().hasOnly(
+        ['visits_customer', 'visits_owner', 'visitors_customer', 'visitors_owner', 'updatedAt']);
+      allow delete: if false;
+    }
+    match /online/{uid} {
+      allow read: if isAdmin();
+      allow create, update: if request.resource.data.keys().hasOnly(['role', 'lastSeen'])
+        && request.resource.data.role in ['customer', 'owner'];
+      allow delete: if false;
+    }
+
+    // 그 외 모든 컬렉션: 차단
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

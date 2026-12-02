@@ -8,10 +8,45 @@
  */
 
 const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { onRequest } = require("firebase-functions/v2/https");
 const { initializeApp } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, Timestamp } = require("firebase-admin/firestore");
+const { createLoginHandler } = require("./kakaoLogin");
 
 initializeApp();
+
+/**
+ * kakaoLogin — 카카오 토큰을 확인하고, 승인된 사장님/관리자에게만 Firebase 로그인 토큰 발급
+ *   KAKAO_APP_ID 환경변수(functions/.env)가 있으면 카카오 앱 ID까지 검증한다.
+ */
+exports.kakaoLogin = onRequest(
+  {
+    region: "asia-northeast3",
+    cors: ["https://truckwassda.vercel.app"],
+    maxInstances: 10,
+  },
+  async (req, res) => {
+    if (req.method !== "POST") {
+      res.status(405).json({ error: "method_not_allowed" });
+      return;
+    }
+    try {
+      const handle = createLoginHandler({
+        fetchFn: fetch,
+        db: getFirestore(),
+        auth: getAuth(),
+        now: () => Timestamp.now(),
+        appId: process.env.KAKAO_APP_ID || "",
+      });
+      const out = await handle(req.body);
+      res.status(out.code).json(out.json);
+    } catch (e) {
+      console.error("kakaoLogin 오류:", e && e.message);
+      res.status(500).json({ error: "server_error" });
+    }
+  }
+);
 
 exports.autoCloseExpiredTrucks = onSchedule(
   {

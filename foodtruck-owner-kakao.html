@@ -9,6 +9,7 @@
 <!-- Firebase -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
 <!-- 카카오 SDK - head에서 직접 동기 로드 -->
 <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"
@@ -300,6 +301,7 @@ var REST_API_KEY  = "3c6a2aec9ae41201acea5f3f29240a98";
 var JS_KEY        = "ac649b22013b993b65476b45d5a1d830";
 var REDIRECT_URI  = "https://truckwassda.vercel.app/foodtruck-owner-kakao.html";
 var ADMIN_ID      = "kakao_4894819207"; /* 관리자 카카오 ID */
+var LOGIN_URL     = "https://asia-northeast3-truckwassda.cloudfunctions.net/kakaoLogin"; /* 카카오 토큰 → Firebase 로그인 함수 */
 var SHOW_BANK     = false; /* 입금계좌 기능 스위치 — 보안 규칙(인증) 적용 전까지 꺼둠 */
 document.addEventListener("DOMContentLoaded", function(){ var b=document.getElementById("bankSection"); if(b && SHOW_BANK) b.style.display=""; });
 
@@ -482,10 +484,25 @@ function fetchUserInfo(token, silent) {
   });
 }
 
+/* 카카오 토큰 → Firebase 로그인 (서버 함수가 카카오 토큰과 승인 여부를 확인).
+   함수가 아직 배포 전이거나 연결 불가면 {unavailable:true} → 기존 방식으로 진행 */
+var lastKakaoToken = null;
+function secureLogin(token) {
+  return fetch(LOGIN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ accessToken: token })
+  }).then(function(r) {
+    if (r.status === 404 || r.status === 403) return { unavailable: true };
+    return r.json().catch(function(){ return { unavailable: true }; });
+  }).catch(function() { return { unavailable: true }; });
+}
+
 /* 로그인 성공 */
 function onLogin(user, token) {
   userId   = "kakao_" + user.id;
   truckRef = db.collection("trucks").doc(userId);
+  lastKakaoToken = token;
 
   var profile = user.kakao_account && user.kakao_account.profile;
   var nickname = (profile && profile.nickname) || "사장님";
@@ -494,14 +511,39 @@ function onLogin(user, token) {
   document.getElementById("userName").textContent = nickname;
   if (avatar) document.getElementById("userAvatar").src = avatar;
 
-  /* 관리자면 바로 입장 */
-  if (userId === ADMIN_ID) {
-    showMain();
-    loadData();
-    return;
-  }
+  secureLogin(token).then(function(res) {
+    /* 함수 미배포/연결 불가 → 기존 방식 (규칙 잠금 전까지만 동작) */
+    if (res.unavailable) { legacyEnter(nickname, avatar, token); return; }
 
-  /* 승인 여부 확인 */
+    if (res.error === "invalid_token") {
+      localStorage.removeItem("tw_kakao_token");
+      localStorage.removeItem("tw_kakao_refresh");
+      showLogin();
+      return;
+    }
+    if (res.error) { toast("로그인 중 오류가 났어요. 잠시 후 다시 시도해주세요."); return; }
+
+    if (res.token) {
+      return firebase.auth().signInWithCustomToken(res.token).then(function() {
+        showMain();
+        loadData();
+      });
+    }
+    if (res.status === "rejected") {
+      localStorage.removeItem("tw_kakao_token");
+      toast("❌ 승인이 거절됐어요. 관리자에게 문의해주세요.");
+      setTimeout(function(){ document.getElementById("loginWrap").style.display="flex"; }, 2000);
+    } else {
+      showPending(nickname);
+    }
+  }).catch(function(e) {
+    toast("로그인 오류: " + (e && e.message ? e.message : "다시 시도해주세요"));
+  });
+}
+
+/* 기존 방식 (함수 배포 전용) */
+function legacyEnter(nickname, avatar, token) {
+  if (userId === ADMIN_ID) { showMain(); loadData(); return; }
   checkApprovalForUser(userId, nickname, avatar, token);
 }
 
@@ -543,15 +585,17 @@ function checkApprovalForUser(uid, nickname, avatar, token) {
 function checkApproval() {
   if (!userId) return;
   toast("확인 중...");
-  db.collection("owners").doc(userId).get()
-    .then(function(doc) {
-      if (doc.exists && doc.data().status === "approved") {
-        showMain();
-        loadData();
-      } else {
-        toast("아직 승인 대기 중이에요");
-      }
+  secureLogin(lastKakaoToken || localStorage.getItem("tw_kakao_token") || "").then(function(res) {
+    if (res.token) {
+      return firebase.auth().signInWithCustomToken(res.token).then(function() { showMain(); loadData(); });
+    }
+    if (!res.unavailable) { toast("아직 승인 대기 중이에요"); return; }
+    /* 기존 방식 */
+    return db.collection("owners").doc(userId).get().then(function(doc) {
+      if (doc.exists && doc.data().status === "approved") { showMain(); loadData(); }
+      else toast("아직 승인 대기 중이에요");
     });
+  }).catch(function() { toast("확인 실패. 잠시 후 다시 시도해주세요"); });
 }
 
 function showPending(nickname) {
@@ -569,6 +613,7 @@ function showMain() {
 
 function pendingLogout() {
   localStorage.removeItem("tw_kakao_token");
+  try { firebase.auth().signOut(); } catch(e) {}
   userId = null; truckRef = null;
   document.getElementById("pendingWrap").style.display = "none";
   document.getElementById("loginWrap").style.display   = "flex";
@@ -590,6 +635,7 @@ document.getElementById("kakaoLoginBtn").addEventListener("click", function() {
 document.getElementById("logoutBtn").addEventListener("click", function() {
   function doLogout() {
     localStorage.removeItem("tw_kakao_token");
+    try { firebase.auth().signOut(); } catch(e) {}
     /* 화면 초기화 */
     document.getElementById("mList").innerHTML = "";
     document.getElementById("truckName").value = "";
@@ -941,7 +987,7 @@ function uploadPhoto(input) {
   }).then(function(dataUrl) {
     setPhotoProgress(90, "미리보기 만드는 중");
     return tick().then(function() {
-      if (dataUrl.length * 0.75 > 900 * 1024) throw new Error("사진이 너무 커서 줄일 수 없어요. 다른 사진을 써주세요");
+      if (dataUrl.length > 700 * 1024) throw new Error("사진이 너무 커서 줄일 수 없어요. 다른 사진을 써주세요");
       document.getElementById("photoImg").src = dataUrl;
       document.getElementById("photoImg").style.display = "block";
       document.getElementById("photoPlaceholder").style.display = "none";

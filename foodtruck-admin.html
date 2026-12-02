@@ -7,6 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"
   integrity="sha384-TiCUE00h649CAMonG018J2ujOgDKW/kVWlChEuu4jK2vxfAAD0eZxzCKakxg55G4"
   crossorigin="anonymous"></script>
@@ -229,6 +230,7 @@ var REST_API_KEY = "3c6a2aec9ae41201acea5f3f29240a98";
 var JS_KEY       = "ac649b22013b993b65476b45d5a1d830";
 var REDIRECT_URI = "https://truckwassda.vercel.app/foodtruck-admin.html";
 var ADMIN_ID     = "kakao_4894819207";
+var LOGIN_URL    = "https://asia-northeast3-truckwassda.cloudfunctions.net/kakaoLogin";
 
 var FB_CONFIG = {
   apiKey:            "AIzaSyCq3WJYnqD5W7kGU_oEWA7RnNEldEHL5lE",
@@ -294,8 +296,29 @@ function fetchUser(token) {
     if (userId !== ADMIN_ID) { showDenied(); return; }
     var profile = d.kakao_account && d.kakao_account.profile;
     document.getElementById("adminName").textContent = (profile&&profile.nickname)||"관리자";
-    showMain();
+    adminSecureLogin(token).then(showMain).catch(function(e){
+      toast("로그인 오류: "+(e&&e.message?e.message:"다시 시도해주세요"));
+      showLogin();
+    });
   }).catch(showLogin);
+}
+
+/* 카카오 토큰 → Firebase 관리자 로그인 (함수가 admin 권한 토큰 발급).
+   함수 미배포/연결 불가면 기존 방식으로 진행 (규칙 잠금 전까지만 동작) */
+function adminSecureLogin(token) {
+  return fetch(LOGIN_URL, {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({accessToken: token})
+  }).then(function(r){
+    if (r.status === 404 || r.status === 403) return {unavailable:true};
+    return r.json().catch(function(){ return {unavailable:true}; });
+  }).catch(function(){ return {unavailable:true}; })
+  .then(function(res){
+    if (res.token) return firebase.auth().signInWithCustomToken(res.token);
+    if (res.unavailable) return null;
+    throw new Error(res.error || "login_failed");
+  });
 }
 
 /* ── 화면 전환 ── */
@@ -307,6 +330,7 @@ function deniedLogout(){ localStorage.removeItem("tw_admin_token"); showLogin();
 /* ── 로그아웃 ── */
 document.getElementById("logoutBtn").addEventListener("click", function() {
   localStorage.removeItem("tw_admin_token");
+  try { firebase.auth().signOut(); } catch(e) {}
   showLogin();
 });
 
