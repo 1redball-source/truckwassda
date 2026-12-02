@@ -883,6 +883,12 @@ window.openSheet = id => {
   `;
   document.getElementById("ov").classList.add("open");
   document.getElementById("sh").classList.add("open");
+  // 뒤로가기(아이폰 스와이프·안드로이드 뒤로 버튼)로 시트 닫히도록 히스토리 추가
+  if (!_navRestoring) {
+    var st = history.state || {};
+    if (st.sheet) history.replaceState({ tab: _curTab, sheet: id }, "");
+    else history.pushState({ tab: _curTab, sheet: id }, "");
+  }
 };
 window.copyAcct = (btn) => {
   const txt = btn.dataset.acct || "";
@@ -897,9 +903,14 @@ window.copyAcct = (btn) => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback);
   else fallback();
 };
-window.closeSheet = () => {
+function closeSheetUI() {
   document.getElementById("ov").classList.remove("open");
   document.getElementById("sh").classList.remove("open");
+}
+window.closeSheet = () => {
+  // 시트용 히스토리가 있으면 뒤로가기로 닫음 (popstate에서 UI 처리)
+  if (history.state && history.state.sheet) history.back();
+  else closeSheetUI();
 };
 
 /* ── 찜 ── */
@@ -992,7 +1003,35 @@ function renderFav(){
 }
 
 /* 탭 전환 */
-function goTab(name,el){
+/* ── 뒤로가기 지원 (히스토리) ── */
+var _curTab = "home";
+var _navRestoring = false;
+var TAB_IDX = { home:0, map:1, fav:2, schedule:3 };
+function goTab(name, el, opts){
+  _showTab(name, el);
+  if (_navRestoring) return;
+  var st = history.state || {};
+  if (opts && opts.replace) history.replaceState({ tab: name }, "");
+  else if (st.tab !== name || st.sheet) history.pushState({ tab: name }, "");
+}
+try { history.replaceState({ tab: "home" }, ""); } catch(e) {}
+window.addEventListener("popstate", function(e){
+  var st = e.state || { tab: "home" };
+  _navRestoring = true;
+  try {
+    if (!st.sheet) closeSheetUI();
+    var tab = st.tab || "home";
+    if (tab !== _curTab) {
+      var i = TAB_IDX[tab] || 0;
+      _showTab(tab, document.querySelectorAll(".tab")[i]);
+      var n = document.querySelectorAll(".nitem")[i]; if (n) setNav(n);
+    }
+    if (st.sheet && !document.getElementById("sh").classList.contains("open")) openSheet(st.sheet);
+  } finally { _navRestoring = false; }
+});
+function _showTab(name,el){
+  _curTab = name;
+  if(!el || !el.classList.contains("tab")) el = document.querySelectorAll(".tab")[TAB_IDX[name]||0];
   document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("on");});
   if(el&&el.classList.contains("tab"))el.classList.add("on");
   ["home","fav"].forEach(function(n){var p=document.getElementById("page-"+n);if(p)p.classList.remove("on");});
@@ -1124,10 +1163,11 @@ function scSelectDay(dow){
 }
 
 function gotoMap(id){
-  closeSheet();
+  var fromSheet = !!(history.state && history.state.sheet);
+  closeSheetUI();
   var t=null;for(var i=0;i<trucks.length;i++){if(trucks[i].id===id){t=trucks[i];break;}}
   if(!t||!t.lat)return;
-  goTab("map",document.querySelectorAll(".tab")[1]);
+  goTab("map",document.querySelectorAll(".tab")[1], { replace: fromSheet });
   setNav(document.querySelectorAll(".nitem")[1]);
   setTimeout(function(){kmap.setCenter(new kakao.maps.LatLng(t.lat,t.lng));kmap.setLevel(3);},100);
 }
