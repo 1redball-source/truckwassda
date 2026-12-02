@@ -762,8 +762,8 @@ function showInAppNotif(truck, title, body) {
 /* ── 렌더링 ── */
 function render() {
   let list = [...trucks];
-  // 배포 모드: 반경 밖 트럭 완전히 숨김
-  if (PROD_MODE) list = list.filter(t => isInRange(t));
+  // 반경 1km 밖 트럭 항상 숨김
+  list = list.filter(t => isInRange(t));
   if (filter === "open")     list = list.filter(t => t.isOpen);
   else if (filter !== "all") list = list.filter(t => (t.categories||[]).includes(filter));
 
