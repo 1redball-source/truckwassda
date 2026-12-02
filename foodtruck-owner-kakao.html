@@ -233,7 +233,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
     <input type="tel" id="truckPhone" placeholder="010-0000-0000 (입력하면 손님앱에 전화주문 버튼 표시)" maxlength="15" style="width:100%;padding:13px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;box-sizing:border-box;outline:none">
   </div>
 
-  <div class="sc">
+  <div class="sc" id="bankSection" style="display:none">
     <div class="sc-ttl">💳 입금 계좌 (전화주문 후 입금)</div>
     <div style="font-size:12px;color:var(--hint);margin:-4px 0 10px;line-height:1.5">입력하면 손님 앱의 '전화 주문' 버튼 위에 계좌번호가 표시돼요. 비워두면 표시되지 않아요.</div>
     <input type="text" id="bankName" list="bankList" placeholder="은행명 (예: 카카오뱅크)" maxlength="20" autocomplete="off" style="width:100%;padding:13px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;box-sizing:border-box;outline:none;margin-bottom:8px">
@@ -300,6 +300,8 @@ var REST_API_KEY  = "3c6a2aec9ae41201acea5f3f29240a98";
 var JS_KEY        = "ac649b22013b993b65476b45d5a1d830";
 var REDIRECT_URI  = "https://truckwassda.vercel.app/foodtruck-owner-kakao.html";
 var ADMIN_ID      = "kakao_4894819207"; /* 관리자 카카오 ID */
+var SHOW_BANK     = false; /* 입금계좌 기능 스위치 — 보안 규칙(인증) 적용 전까지 꺼둠 */
+document.addEventListener("DOMContentLoaded", function(){ var b=document.getElementById("bankSection"); if(b && SHOW_BANK) b.style.display=""; });
 
 var FB_CONFIG = {
   apiKey:            "AIzaSyCq3WJYnqD5W7kGU_oEWA7RnNEldEHL5lE",
@@ -775,9 +777,11 @@ function loadData() {
         document.getElementById("photoStatus").textContent = "✅ 등록된 사진";
       }
       if (d.phone)     document.getElementById("truckPhone").value = d.phone;
-      if (d.bankName)    document.getElementById("bankName").value = d.bankName;
-      if (d.bankAccount) document.getElementById("bankAccount").value = d.bankAccount;
-      if (d.bankHolder)  document.getElementById("bankHolder").value = d.bankHolder;
+      if (SHOW_BANK) {
+        if (d.bankName)    document.getElementById("bankName").value = d.bankName;
+        if (d.bankAccount) document.getElementById("bankAccount").value = d.bankAccount;
+        if (d.bankHolder)  document.getElementById("bankHolder").value = d.bankHolder;
+      }
       if (d.openTime)  document.getElementById("ot").value = d.openTime;
       if (d.closeTime) document.getElementById("ct").value = d.closeTime;
       if (d.notice)    document.getElementById("notice").value = d.notice;
@@ -981,9 +985,11 @@ function saveAll(msg) {
     menu:             menu,
     categories:       cats,
     phone:            document.getElementById("truckPhone").value.trim(),
-    bankName:         document.getElementById("bankName").value.trim(),
-    bankAccount:      document.getElementById("bankAccount").value.trim(),
-    bankHolder:       document.getElementById("bankHolder").value.trim(),
+    ...(SHOW_BANK ? {
+      bankName:       document.getElementById("bankName").value.trim(),
+      bankAccount:    document.getElementById("bankAccount").value.trim(),
+      bankHolder:     document.getElementById("bankHolder").value.trim()
+    } : {}),
     notice:          document.getElementById("notice").value.trim(),
     ...(truckPhotoURL ? {photoURL: truckPhotoURL} : {}),
     updatedAt:        firebase.firestore.FieldValue.serverTimestamp(),

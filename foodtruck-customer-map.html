@@ -494,6 +494,7 @@ var kmap=null,marks=[];
 /* 두산위브더제니스 오션시티 앵커 */
 var ANCHOR_LAT=35.1277, ANCHOR_LNG=129.0765;
 var ANCHOR_RADIUS=1000; /* 1000m — 오션시티+일신보라 상가 커버 */
+var SHOW_BANK=false; /* 입금계좌 표시 스위치 — 보안 규칙 적용 전까지 꺼둠 */
 var PROD_MODE=false; /* true 시 반경 밖 트럭 완전히 숨김 */
 var prevTruckStatus={};
 
@@ -864,7 +865,7 @@ window.openSheet = id => {
     <div class="ssec">🍽️ 오늘의 메뉴</div>
     <table class="mtable">${(t.menu||[]).map(m=>`<tr><td>${m.name}</td><td>${m.price.toLocaleString()}원</td></tr>`).join("")}</table>
     ${(()=>{
-      if(!t.bankAccount) return "";
+      if(!SHOW_BANK||!t.bankAccount) return "";
       const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
       const bank=esc(t.bankName), acct=esc(t.bankAccount), holder=esc(t.bankHolder);
       return `<div style="margin-top:16px;padding:14px 16px;border-radius:14px;background:#FFF8E6;border:1.5px solid #F5D77A">
