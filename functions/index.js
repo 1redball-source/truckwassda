@@ -4,6 +4,7 @@
  * autoCloseExpiredTrucks
  *   매 10분마다 실행 → closeTime이 지난 트럭을 자동으로 isOpen: false 처리
  *   사장님이 영업 끄는 걸 깜빡해도 자동으로 마감됨
+ *   (keepOpen: true 문서는 제외)
  */
 
 const { onSchedule } = require("firebase-functions/v2/scheduler");
@@ -41,6 +42,9 @@ exports.autoCloseExpiredTrucks = onSchedule(
 
     snap.forEach((doc) => {
       const data = doc.data();
+
+      // keepOpen: true 인 트럭은 자동 마감 제외 (데모/테스트 트럭용)
+      if (data.keepOpen === true) return;
 
       // closeTime 없으면 건너뜀
       if (!data.closeTime) return;
