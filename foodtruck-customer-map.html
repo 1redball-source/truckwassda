@@ -811,9 +811,13 @@ function card(t) {
   const outOfRange = !isInRange(t);
   const dimStyle = outOfRange ? ' style="opacity:0.35;filter:grayscale(60%)"' : '';
 
+  const thumbContent = t.photoURL
+    ? `<img src="${t.photoURL}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`
+    : (em ? em : `<img src="${TRUCK_IMG}" style="width:80%;height:80%;object-fit:contain">`);
+
   return `<div class="card" data-id="${t.id}"${dimStyle}>
-    <div class="thumb ${bg}">
-      ${em ? em : '<img src="' + TRUCK_IMG + '" style="width:80%;height:80%;object-fit:contain">'}
+    <div class="thumb ${t.photoURL ? '' : bg}" style="${t.photoURL ? 'background:#111;' : ''}">
+      ${thumbContent}
       <div class="badge ${bCls}"><span class="bdot"></span>${bTxt}</div>
       <button class="hbtn" data-id="${t.id}">${fav?"❤️":"🤍"}</button>
     </div>
@@ -849,7 +853,7 @@ window.openSheet = id => {
   const em = EMOJIS[emKey2] || null;
   document.getElementById("shBody").innerHTML = `
     <button class="xbtn" onclick="closeSheet()">✕</button>
-    <div class="sthumb ${bg}">${em ? em : '<img src="' + TRUCK_IMG + '" style="width:75%;height:75%;object-fit:contain">'}</div>
+    <div class="sthumb ${t.photoURL ? '' : bg}" style="${t.photoURL ? 'background:#111;overflow:hidden;' : ''}">${t.photoURL ? `<img src="${t.photoURL}" style="width:100%;height:100%;object-fit:cover">` : (em ? em : `<img src="${TRUCK_IMG}" style="width:75%;height:75%;object-fit:contain">`)}</div>
     <div class="tags" style="margin-bottom:8px">${(t.categories||[]).map(c=>`<span class="tag">${c}</span>`).join("")}</div>
     <div class="sttl">${t.name}</div>
     <div style="font-size:13px;color:var(--sub);line-height:1.9">
@@ -914,9 +918,12 @@ function drawMarkers(){
     var col="#1DB954"; // 영업중만 표시하므로 항상 녹색
     var bg=THUMBS[Math.abs(hash(t.id))%THUMBS.length];
     var bc=BGMAP[bg];
+    var markerInner = t.photoURL
+      ? '<img src="'+t.photoURL+'" style="width:40px;height:40px;border-radius:50%;object-fit:cover">'
+      : (useTruckImg ? '<img src="'+TRUCK_IMG+'" style="width:32px;height:32px;object-fit:contain">' : em);
     var ov=new kakao.maps.CustomOverlay({map:kmap,position:pos,yAnchor:1.1,
       content:'<div onclick="openSheet(\''+t.id+'\''+')" style="cursor:pointer;text-align:center">'+
-        '<div style="width:44px;height:44px;border-radius:50%;'+bc+';border:3px solid '+col+';display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,.2)">'+(useTruckImg?'<img src="'+TRUCK_IMG+'" style="width:32px;height:32px;object-fit:contain">':em)+'</div>'+
+        '<div style="width:44px;height:44px;border-radius:50%;'+(t.photoURL?'background:#111':bc)+';border:3px solid '+col+';display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,.2);overflow:hidden">'+markerInner+'</div>'+
         '<div style="background:'+col+';color:white;border-radius:8px;font-size:10px;font-weight:700;padding:2px 7px;margin-top:3px;white-space:nowrap;font-family:\'Noto Sans KR\',sans-serif">'+t.name+'</div>'+
         '<div style="width:8px;height:8px;background:'+col+';transform:rotate(45deg);margin:-4px auto 0"></div></div>'});
     marks.push(ov);
