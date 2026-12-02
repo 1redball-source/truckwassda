@@ -214,11 +214,12 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 
 
   <div class="sc">
-    <div class="sc-ttl">📸 트럭 사진</div>
+    <div class="sc-ttl">📸 메인 사진</div>
+    <div style="font-size:12px;color:var(--hint);margin:-4px 0 10px;line-height:1.5">손님 앱의 지도 마커와 목록 카드에 대표 사진으로 표시돼요. 사진을 다시 탭하면 바꿀 수 있어요.</div>
     <div id="photoPreview" style="width:100%;height:180px;border-radius:12px;border:2px dashed var(--line);background:var(--bg2,#f5f5f0);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:10px;cursor:pointer;position:relative" onclick="document.getElementById('photoInput').click()">
       <div id="photoPlaceholder" style="text-align:center;color:var(--hint)">
         <div style="font-size:36px;margin-bottom:6px">📷</div>
-        <div style="font-size:13px">탭하여 트럭 사진 추가</div>
+        <div style="font-size:13px">탭하여 메인 사진 등록</div>
       </div>
       <img id="photoImg" src="" alt="" style="display:none;width:100%;height:100%;object-fit:cover">
     </div>
@@ -229,6 +230,17 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
   <div class="sc">
     <div class="sc-ttl">📞 전화 주문 번호</div>
     <input type="tel" id="truckPhone" placeholder="010-0000-0000 (입력하면 손님앱에 전화주문 버튼 표시)" maxlength="15" style="width:100%;padding:13px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;box-sizing:border-box;outline:none">
+  </div>
+
+  <div class="sc">
+    <div class="sc-ttl">💳 입금 계좌 (전화주문 후 입금)</div>
+    <div style="font-size:12px;color:var(--hint);margin:-4px 0 10px;line-height:1.5">입력하면 손님 앱의 '전화 주문' 버튼 위에 계좌번호가 표시돼요. 비워두면 표시되지 않아요.</div>
+    <input type="text" id="bankName" list="bankList" placeholder="은행명 (예: 카카오뱅크)" maxlength="20" autocomplete="off" style="width:100%;padding:13px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;box-sizing:border-box;outline:none;margin-bottom:8px">
+    <datalist id="bankList">
+      <option value="카카오뱅크"><option value="토스뱅크"><option value="케이뱅크"><option value="국민은행"><option value="신한은행"><option value="우리은행"><option value="하나은행"><option value="농협은행"><option value="기업은행"><option value="부산은행"><option value="경남은행"><option value="SC제일은행"><option value="우체국"><option value="새마을금고"><option value="신협"><option value="수협은행">
+    </datalist>
+    <input type="text" id="bankAccount" inputmode="numeric" placeholder="계좌번호 (숫자와 - 만 입력)" maxlength="30" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9-]/g,'')" style="width:100%;padding:13px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;box-sizing:border-box;outline:none;margin-bottom:8px">
+    <input type="text" id="bankHolder" placeholder="예금주 (예: 김*욱)" maxlength="20" autocomplete="off" style="width:100%;padding:13px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;box-sizing:border-box;outline:none">
   </div>
 
   <div class="sc">
@@ -762,6 +774,9 @@ function loadData() {
         document.getElementById("photoStatus").textContent = "✅ 등록된 사진";
       }
       if (d.phone)     document.getElementById("truckPhone").value = d.phone;
+      if (d.bankName)    document.getElementById("bankName").value = d.bankName;
+      if (d.bankAccount) document.getElementById("bankAccount").value = d.bankAccount;
+      if (d.bankHolder)  document.getElementById("bankHolder").value = d.bankHolder;
       if (d.openTime)  document.getElementById("ot").value = d.openTime;
       if (d.closeTime) document.getElementById("ct").value = d.closeTime;
       if (d.notice)    document.getElementById("notice").value = d.notice;
@@ -833,32 +848,69 @@ function addMenuRow(name,price,emoji) {
 ════════════════════════════════ */
 var truckPhotoURL = "";
 
+/* 큰 사진은 긴 변 900px, JPEG 82%로 줄여서 올림 (폰 원본 사진도 OK) */
+function resizePhoto(file, maxSide, quality) {
+  return new Promise(function(resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function() {
+      var w = img.naturalWidth, h = img.naturalHeight;
+      var s = Math.min(1, maxSide / Math.max(w, h));
+      var c = document.createElement("canvas");
+      c.width = Math.round(w * s); c.height = Math.round(h * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(function(b) { b ? resolve(b) : reject(new Error("사진 변환 실패")); }, "image/jpeg", quality);
+    };
+    img.onerror = function() { URL.revokeObjectURL(url); reject(new Error("사진을 읽을 수 없어요")); };
+    img.src = url;
+  });
+}
+
+function blobToDataURL(blob) {
+  return new Promise(function(resolve, reject) {
+    var r = new FileReader();
+    r.onload = function() { resolve(r.result); };
+    r.onerror = function() { reject(new Error("사진 읽기 실패")); };
+    r.readAsDataURL(blob);
+  });
+}
+
 function uploadPhoto(input) {
   var file = input.files[0];
   if (!file) return;
-  if (file.size > 5 * 1024 * 1024) { toast("사진은 5MB 이하로 올려주세요"); return; }
+  if (!/^image\//.test(file.type)) { toast("이미지 파일만 올릴 수 있어요"); return; }
+  if (file.size > 30 * 1024 * 1024) { toast("사진 용량이 너무 커요 (30MB 이하)"); return; }
   if (!userId) { toast("로그인 후 사진을 올릴 수 있어요"); return; }
 
-  /* 미리보기 */
-  var reader = new FileReader();
-  reader.onload = function(e) {
-    document.getElementById("photoImg").src = e.target.result;
-    document.getElementById("photoImg").style.display = "block";
-    document.getElementById("photoPlaceholder").style.display = "none";
-  };
-  reader.readAsDataURL(file);
+  var status = document.getElementById("photoStatus");
+  status.textContent = "📤 사진 처리 중...";
 
-  /* Storage 업로드 */
-  document.getElementById("photoStatus").textContent = "📤 업로드 중...";
-  var ref = storage.ref("trucks/" + userId + "/photo.jpg");
-  ref.put(file, {contentType: file.type}).then(function() {
-    return ref.getDownloadURL();
-  }).then(function(url) {
-    truckPhotoURL = url;
-    document.getElementById("photoStatus").textContent = "✅ 사진 등록 완료! 저장 버튼을 눌러주세요";
+  resizePhoto(file, 900, 0.82).then(function(blob) {
+    /* 미리보기 */
+    return blobToDataURL(blob).then(function(dataUrl) {
+      document.getElementById("photoImg").src = dataUrl;
+      document.getElementById("photoImg").style.display = "block";
+      document.getElementById("photoPlaceholder").style.display = "none";
+
+      /* Storage 업로드 → 실패하면 줄인 사진을 직접 저장(백업) */
+      var ref = storage.ref("trucks/" + userId + "/photo.jpg");
+      return ref.put(blob, {contentType: "image/jpeg"}).then(function() {
+        return ref.getDownloadURL();
+      }).then(function(url) {
+        truckPhotoURL = url;
+        status.textContent = "✅ 메인 사진 등록 완료! 아래 저장 버튼을 눌러주세요";
+      }).catch(function(e) {
+        console.warn("Storage 업로드 실패, 직접 저장으로 대체:", e.message);
+        if (dataUrl.length > 700 * 1024) { status.textContent = "❌ 업로드 실패: " + e.message; return; }
+        truckPhotoURL = dataUrl;
+        status.textContent = "✅ 메인 사진 등록 완료! 아래 저장 버튼을 눌러주세요";
+      });
+    });
   }).catch(function(e) {
-    document.getElementById("photoStatus").textContent = "❌ 업로드 실패: " + e.message;
+    status.textContent = "❌ " + e.message;
   });
+  input.value = "";
 }
 
 function saveAll(msg) {
@@ -889,7 +941,10 @@ function saveAll(msg) {
     menu:             menu,
     categories:       cats,
     phone:            document.getElementById("truckPhone").value.trim(),
-    notice:           document.getElementById("notice").value.trim(),
+    bankName:         document.getElementById("bankName").value.trim(),
+    bankAccount:      document.getElementById("bankAccount").value.trim(),
+    bankHolder:       document.getElementById("bankHolder").value.trim(),
+    notice:          document.getElementById("notice").value.trim(),
     ...(truckPhotoURL ? {photoURL: truckPhotoURL} : {}),
     updatedAt:        firebase.firestore.FieldValue.serverTimestamp(),
     operatingMinutes: elapsed,
