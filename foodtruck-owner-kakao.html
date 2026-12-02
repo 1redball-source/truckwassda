@@ -126,6 +126,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
     카카오로 시작하기
   </button>
   <div class="login-notice">로그인 시 본인 트럭 정보만 관리할 수 있어요</div>
+  <div id="loginReason" style="display:none;margin-top:14px;font-size:11px;color:var(--hint);text-align:center;line-height:1.5"></div>
   <a href="privacy-policy.html" class="privacy-link" style="color:rgba(255,255,255,.3);margin-top:12px">🔒 <span style="color:rgba(255,255,255,.5)">개인정보 처리방침</span></a>
 </div>
 
@@ -376,6 +377,29 @@ window.addEventListener("pageshow", function(e) {
   }
 });
 
+/* 자동 로그인이 풀린 이유 기록 (다음에 로그인 화면에 표시 → 원인 파악용) */
+function dropLogin(reason) {
+  try {
+    localStorage.setItem("tw_login_debug", JSON.stringify({ t: new Date().toISOString(), r: reason }));
+  } catch(e) {}
+  localStorage.removeItem("tw_kakao_token");
+  localStorage.removeItem("tw_kakao_refresh");
+  showLogin();
+}
+function showLoginReason() {
+  try {
+    var d = JSON.parse(localStorage.getItem("tw_login_debug") || "null");
+    var el = document.getElementById("loginReason");
+    if (d && el) {
+      el.textContent = "자동 로그인이 해제된 이유: " + d.r + " (" + String(d.t).slice(5,16).replace("T"," ") + ")";
+      el.style.display = "block";
+    }
+  } catch(e) {}
+}
+
+/* 카카오 토큰 갱신 중복 호출 방지 (앱 열기 + 화면 복귀가 동시에 갱신하는 경우) */
+var _refreshing = false;
+
 /* 인가코드 → 액세스토큰 교환 */
 function exchangeToken(code) {
   toast("로그인 처리 중...");
@@ -410,7 +434,9 @@ function exchangeToken(code) {
 var _refreshRetry = 0;
 function refreshAccessToken(silent) {
   var refresh = localStorage.getItem("tw_kakao_refresh");
-  if (!refresh) { showLogin(); return; }
+  if (!refresh) { dropLogin("저장된 갱신 토큰 없음 (이전 버전으로 로그인했거나 브라우저 저장소가 지워짐)"); return; }
+  if (_refreshing) return;
+  _refreshing = true;
 
   fetch("https://kauth.kakao.com/oauth/token", {
     method: "POST",
@@ -418,27 +444,41 @@ function refreshAccessToken(silent) {
     body: [
       "grant_type=refresh_token",
       "client_id=" + REST_API_KEY,
-      "refresh_token=" + refresh
+      "refresh_token=" + encodeURIComponent(refresh)
     ].join("&")
   })
-  .then(function(r) { return r.json(); })
-  .then(function(data) {
-    _refreshRetry = 0;
+  .then(function(r) { return r.json().then(function(j){ return { status: r.status, data: j }; }); })
+  .then(function(res) {
+    _refreshing = false;
+    var data = res.data || {};
     if (data.access_token) {
+      _refreshRetry = 0;
       localStorage.setItem("tw_kakao_token", data.access_token);
       /* 리프레시 토큰도 갱신된 경우 업데이트 */
       if (data.refresh_token) {
         localStorage.setItem("tw_kakao_refresh", data.refresh_token);
       }
       fetchUserInfo(data.access_token, silent);
+      return;
+    }
+    /* 갱신 토큰이 확실히 만료/무효일 때만 재로그인 (invalid_grant / KOE322) */
+    var code = data.error_code || data.error || "";
+    if (data.error === "invalid_grant" || data.error_code === "KOE322") {
+      dropLogin("갱신 토큰 만료 (" + code + ")");
+      return;
+    }
+    /* 그 외(일시 오류·요청 제한·서버 점검 등)는 로그인 정보를 지우지 않고 다시 시도 */
+    if (_refreshRetry < 3) {
+      _refreshRetry++;
+      setTimeout(function() { refreshAccessToken(silent); }, 3000 * _refreshRetry);
     } else {
-      /* 리프레시 토큰도 만료 → 재로그인 */
-      localStorage.removeItem("tw_kakao_token");
-      localStorage.removeItem("tw_kakao_refresh");
-      showLogin();
+      _refreshRetry = 0;
+      try { localStorage.setItem("tw_login_debug", JSON.stringify({ t: new Date().toISOString(), r: "갱신 일시 실패, 로그인 유지 (" + res.status + " " + code + ")" })); } catch(e) {}
+      if (!silent) toast("카카오 연결이 불안정해요. 잠시 후 앱을 다시 열어주세요.");
     }
   })
   .catch(function() {
+    _refreshing = false;
     /* 네트워크 오류 — 토큰 유지하고 최대 3회 재시도 */
     if (_refreshRetry < 3) {
       _refreshRetry++;
@@ -466,9 +506,15 @@ function fetchUserInfo(token, silent) {
       /* 액세스 토큰 만료 → 리프레시로 자동 갱신 시도 */
       refreshAccessToken(silent);
     } else {
-      localStorage.removeItem("tw_kakao_token");
-      localStorage.removeItem("tw_kakao_refresh");
-      showLogin();
+      /* -401 이외의 오류(카카오 일시 장애 등): 로그인 정보는 지우지 않고 재시도 */
+      if (_fetchRetry < 3) {
+        _fetchRetry++;
+        setTimeout(function() { fetchUserInfo(token, silent); }, 3000 * _fetchRetry);
+      } else {
+        _fetchRetry = 0;
+        try { localStorage.setItem("tw_login_debug", JSON.stringify({ t: new Date().toISOString(), r: "카카오 사용자 조회 일시 실패, 로그인 유지 (code " + data.code + ")" })); } catch(e) {}
+        if (!silent) toast("카카오 연결이 불안정해요. 잠시 후 앱을 다시 열어주세요.");
+      }
     }
   })
   .catch(function() {
@@ -503,6 +549,7 @@ function onLogin(user, token) {
   userId   = "kakao_" + user.id;
   truckRef = db.collection("trucks").doc(userId);
   lastKakaoToken = token;
+  try { localStorage.removeItem("tw_login_debug"); } catch(e) {}
 
   var profile = user.kakao_account && user.kakao_account.profile;
   var nickname = (profile && profile.nickname) || "사장님";
@@ -516,9 +563,7 @@ function onLogin(user, token) {
     if (res.unavailable) { legacyEnter(nickname, avatar, token); return; }
 
     if (res.error === "invalid_token") {
-      localStorage.removeItem("tw_kakao_token");
-      localStorage.removeItem("tw_kakao_refresh");
-      showLogin();
+      dropLogin("서버가 카카오 토큰을 무효로 판정 (invalid_token)");
       return;
     }
     if (res.error) { toast("로그인 중 오류가 났어요. 잠시 후 다시 시도해주세요."); return; }
@@ -1144,6 +1189,7 @@ function toggleEditMode() {
 function showLogin() {
   document.getElementById("loginWrap").style.display="flex";
   document.getElementById("mainWrap").style.display="none";
+  showLoginReason();
 }
 
 
