@@ -894,8 +894,8 @@ function drawMarkers(){
   marks=[];
   document.getElementById("mapCards").innerHTML="";
 
-  // 영업중이고 위치 있는 트럭만 필터
-  var openTrucks=trucks.filter(function(t){return t.isOpen&&t.lat&&t.lng;});
+  // 영업중이고 위치 있고 반경 1km 이내 트럭만 필터
+  var openTrucks=trucks.filter(function(t){return t.isOpen&&t.lat&&t.lng&&isInRange(t);});
 
   // 영업중 트럭 없으면 안내 메시지만 표시
   if(openTrucks.length===0){
