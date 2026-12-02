@@ -767,7 +767,7 @@ function render() {
   if (filter === "open")     list = list.filter(t => t.isOpen);
   else if (filter !== "all") list = list.filter(t => (t.categories||[]).includes(filter));
 
-  const openN = trucks.filter(t => t.isOpen).length;
+  const openN = trucks.filter(t => t.isOpen && isInRange(t)).length;
   document.getElementById("openCnt").textContent = openN;
   document.getElementById("liveCnt").textContent = openN;
 
