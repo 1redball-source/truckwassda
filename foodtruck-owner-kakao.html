@@ -326,6 +326,24 @@ window.addEventListener("DOMContentLoaded", function() {
   }
 });
 
+/* 사파리 백그라운드 복귀 시 조용히 토큰 재확인 */
+document.addEventListener("visibilitychange", function() {
+  if (document.visibilityState === "visible") {
+    var saved = localStorage.getItem("tw_kakao_token");
+    if (saved) {
+      /* silent=true: 네트워크 오류여도 토스트 없이 조용히 갱신 */
+      fetchUserInfo(saved, true);
+    }
+  }
+});
+window.addEventListener("pageshow", function(e) {
+  /* 사파리 bfcache(뒤로가기) 복귀 시에도 재확인 */
+  if (e.persisted) {
+    var saved = localStorage.getItem("tw_kakao_token");
+    if (saved) fetchUserInfo(saved, true);
+  }
+});
+
 /* 인가코드 → 액세스토큰 교환 */
 function exchangeToken(code) {
   toast("로그인 처리 중...");
@@ -357,7 +375,8 @@ function exchangeToken(code) {
 }
 
 /* 리프레시 토큰으로 액세스 토큰 갱신 */
-function refreshAccessToken() {
+var _refreshRetry = 0;
+function refreshAccessToken(silent) {
   var refresh = localStorage.getItem("tw_kakao_refresh");
   if (!refresh) { showLogin(); return; }
 
@@ -372,13 +391,14 @@ function refreshAccessToken() {
   })
   .then(function(r) { return r.json(); })
   .then(function(data) {
+    _refreshRetry = 0;
     if (data.access_token) {
       localStorage.setItem("tw_kakao_token", data.access_token);
       /* 리프레시 토큰도 갱신된 경우 업데이트 */
       if (data.refresh_token) {
         localStorage.setItem("tw_kakao_refresh", data.refresh_token);
       }
-      fetchUserInfo(data.access_token);
+      fetchUserInfo(data.access_token, silent);
     } else {
       /* 리프레시 토큰도 만료 → 재로그인 */
       localStorage.removeItem("tw_kakao_token");
@@ -387,24 +407,32 @@ function refreshAccessToken() {
     }
   })
   .catch(function() {
-    /* 네트워크 오류 시 토큰 삭제하지 않고 오류만 표시 */
-    toast("네트워크 오류. 잠시 후 다시 시도해주세요.");
-    showLogin();
+    /* 네트워크 오류 — 토큰 유지하고 최대 3회 재시도 */
+    if (_refreshRetry < 3) {
+      _refreshRetry++;
+      setTimeout(function() { refreshAccessToken(silent); }, 2000 * _refreshRetry);
+    } else {
+      _refreshRetry = 0;
+      if (!silent) toast("네트워크 연결을 확인해주세요. 앱을 새로고침하면 자동 로그인돼요.");
+      /* 로그인 화면으로 가지 않음 — 토큰 보존 */
+    }
   });
 }
 
 /* 사용자 정보 가져오기 */
-function fetchUserInfo(token) {
+var _fetchRetry = 0;
+function fetchUserInfo(token, silent) {
   fetch("https://kapi.kakao.com/v2/user/me", {
     headers: { "Authorization": "Bearer " + token }
   })
   .then(function(r) { return r.json(); })
   .then(function(data) {
+    _fetchRetry = 0;
     if (data.id) {
       onLogin(data, token);
     } else if (data.code === -401) {
       /* 액세스 토큰 만료 → 리프레시로 자동 갱신 시도 */
-      refreshAccessToken();
+      refreshAccessToken(silent);
     } else {
       localStorage.removeItem("tw_kakao_token");
       localStorage.removeItem("tw_kakao_refresh");
@@ -412,9 +440,15 @@ function fetchUserInfo(token) {
     }
   })
   .catch(function() {
-    /* 네트워크 오류 시 토큰 삭제하지 않고 오류만 표시 — 사파리 백그라운드 복귀 시 보호 */
-    toast("네트워크 오류. 잠시 후 다시 시도해주세요.");
-    showLogin();
+    /* 네트워크 오류 — 토큰 유지하고 최대 3회 재시도 후 재연결 안내 */
+    if (_fetchRetry < 3) {
+      _fetchRetry++;
+      setTimeout(function() { fetchUserInfo(token, silent); }, 2000 * _fetchRetry);
+    } else {
+      _fetchRetry = 0;
+      if (!silent) toast("네트워크 연결을 확인해주세요. 앱을 새로고침하면 자동 로그인돼요.");
+      /* 로그인 화면으로 가지 않음 — 토큰 보존 */
+    }
   });
 }
 
