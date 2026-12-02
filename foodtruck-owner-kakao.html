@@ -280,7 +280,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
   <div id="ctaBtn" style="display:none"></div>
 
   <div style="padding:0 16px 8px">
-    <button class="edit-btn" onclick="toggleEditMode()" style="border-color:var(--teal);color:var(--teal)">✅ 수정 완료</button>
+    <button class="edit-btn" id="editDoneBtn" onclick="toggleEditMode()" style="border-color:var(--teal);color:var(--teal)">✅ 수정 완료</button>
   </div>
 
   </div><!-- /detail-wrap -->
@@ -876,6 +876,24 @@ function blobToDataURL(blob) {
   });
 }
 
+/* 사진 처리 중에는 '수정 완료' 잠금 (새 사진이 빠진 채 저장되는 것 방지) */
+var photoBusy = false;
+var pendingSaveMsg = null;
+function setPhotoBusy(b) {
+  photoBusy = b;
+  var btn = document.getElementById("editDoneBtn");
+  if (btn) {
+    btn.disabled = b;
+    btn.textContent = b ? "📤 사진 처리 중..." : "✅ 수정 완료";
+    btn.style.opacity = b ? "0.5" : "";
+  }
+  /* 처리 중에 들어온 저장 요청(영업 토글 등)은 끝난 뒤 한 번 실행 */
+  if (!b && pendingSaveMsg !== null) {
+    var m = pendingSaveMsg; pendingSaveMsg = null;
+    saveAll(m || undefined);
+  }
+}
+
 function uploadPhoto(input) {
   var file = input.files[0];
   if (!file) return;
@@ -884,7 +902,8 @@ function uploadPhoto(input) {
   if (!userId) { toast("로그인 후 사진을 올릴 수 있어요"); return; }
 
   var status = document.getElementById("photoStatus");
-  status.textContent = "📤 사진 처리 중...";
+  status.textContent = "📤 사진 처리 중... (끝나면 '수정 완료'를 누를 수 있어요)";
+  setPhotoBusy(true);
 
   resizePhoto(file, 900, 0.82).then(function(blob) {
     /* 미리보기 */
@@ -909,12 +928,15 @@ function uploadPhoto(input) {
     });
   }).catch(function(e) {
     status.textContent = "❌ " + e.message;
+  }).then(function() {
+    setPhotoBusy(false);
   });
   input.value = "";
 }
 
 function saveAll(msg) {
   if (!truckRef) { toast("로그인이 필요해요"); return; }
+  if (photoBusy) { pendingSaveMsg = msg || ""; toast("📤 사진 처리 중이에요. 끝나면 바로 저장할게요"); return; }
 
   var btn = document.getElementById("ctaBtn");
   if (btn) { btn.textContent="저장 중..."; btn.disabled=true; }
