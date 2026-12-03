@@ -715,54 +715,83 @@ document.getElementById("logoutBtn").addEventListener("click", function() {
   }
 });
 
-/* 영업 토글 - 클릭시 전체 데이터 저장 */
-document.getElementById("mainTog").addEventListener("click", function() {
-  var turningOn = !isOpen;
-  isOpen = turningOn;
-  if (isOpen && !openStart) openStart = Date.now();
-  updateTogUI();
+/* 영업 토글 - 클릭시 전체 데이터 저장 + 영업 시작 시 현재 위치 자동 갱신 */
+var locating = false;   /* 위치 확인 중 (토글 잠금, loadData가 좌표를 덮어쓰지 않도록) */
+var KAKAO_REST_KEY = "3c6a2aec9ae41201acea5f3f29240a98";
 
-  // 영업 시작할 때 항상 GPS 새로 취득 (캐시 무시)
-  if (turningOn) {
-    toast("📡 위치 가져오는 중...");
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(function(p) {
-        lat = p.coords.latitude; lng = p.coords.longitude;
-        toast("📍 GPS: "+lat.toFixed(4)+","+lng.toFixed(4));
-        // 역지오코딩
-        fetch("https://dapi.kakao.com/v2/local/geo/coord2address.json?x="+lng+"&y="+lat, {
-          headers: { "Authorization": "KakaoAK 3c6a2aec9ae41201acea5f3f29240a98" }
-        }).then(function(r){return r.json();}).then(function(data){
-          var addr = "";
-          if (data.documents && data.documents.length > 0) {
-            var doc = data.documents[0];
-            addr = (doc.road_address||doc.address||{}).address_name || "";
-          }
-          locationAddress = addr || (lat.toFixed(6)+","+lng.toFixed(6));
-          var locTEl = document.getElementById("locT");
-          if (locTEl) locTEl.textContent = locationAddress;
-          saveAll("🟢 영업 시작! 손님들에게 알려졌어요");
-        }).catch(function(){
-          locationAddress = lat.toFixed(6)+","+lng.toFixed(6);
-          saveAll("🟢 영업 시작! 손님들에게 알려졌어요");
-        });
-      }, function(err) {
-        toast("⚠️ GPS 오류: "+err.code+" "+err.message);
-        saveAll("🟢 영업 시작! (위치 미등록)");
-      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
-    } else {
-      saveAll("🟢 영업 시작! 손님들에게 알려졌어요");
+/* 현재 위치 취득: 정밀(GPS) → 실패 시 저정밀(Wi-Fi/기지국) 재시도. 권한 거부(1)는 재시도 안 함 */
+function getFreshPosition(done) {
+  if (!navigator.geolocation) { done(null, {code:0, message:"GPS 미지원"}); return; }
+  navigator.geolocation.getCurrentPosition(function(p) { done(p, null); }, function(err) {
+    if (err && err.code === 1) { done(null, err); return; }
+    toast("📡 정밀 위치 실패, 다시 시도 중...");
+    navigator.geolocation.getCurrentPosition(function(p) { done(p, null); }, function(e2) { done(null, e2); },
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 30000 });
+  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+}
+
+/* 좌표 → 주소 (실패해도 빈 문자열) */
+function reverseGeocode(la, ln, cb) {
+  fetch("https://dapi.kakao.com/v2/local/geo/coord2address.json?x="+ln+"&y="+la, {
+    headers: { "Authorization": "KakaoAK " + KAKAO_REST_KEY }
+  }).then(function(r){ return r.json(); }).then(function(data) {
+    var addr = "";
+    if (data.documents && data.documents.length > 0) {
+      var doc = data.documents[0];
+      addr = (doc.road_address || doc.address || {}).address_name || "";
     }
-  } else {
-    saveAll(isOpen ? "🟢 영업 시작! 손님들에게 알려졌어요" : "⚫ 영업 마감됐어요");
+    cb(addr);
+  }).catch(function(){ cb(""); });
+}
+
+document.getElementById("mainTog").addEventListener("click", function() {
+  if (locating) { toast("📡 위치 확인 중이에요. 잠시만요!"); return; }
+
+  /* 영업 마감 */
+  if (isOpen) {
+    isOpen = false;
+    updateTogUI();
+    saveAll("⚫ 영업 마감됐어요");
+    if (autoOffTimer) { clearTimeout(autoOffTimer); autoOffTimer = null; }
+    return;
   }
 
-  /* 영업 켤 때 자동 종료 타이머 설정, 끌 때 취소 */
-  if (isOpen) {
-    scheduleAutoOff();
-  } else {
-    if (autoOffTimer) { clearTimeout(autoOffTimer); autoOffTimer = null; }
-  }
+  /* 영업 시작: 켜기 + 현재 위치 새로 취득 (캐시 무시) */
+  isOpen = true;
+  if (!openStart) openStart = Date.now();
+  updateTogUI();
+  locating = true;
+  var locSEl = document.getElementById("locS");
+  var locTEl = document.getElementById("locT");
+  if (locSEl) { locSEl.style.color = ""; locSEl.textContent = "📡 현재 위치 확인 중..."; }
+  toast("📡 현재 위치 가져오는 중...");
+
+  getFreshPosition(function(p, err) {
+    /* 위치 확인 중 로그아웃/마감된 경우 중단 */
+    if (!truckRef || !isOpen) { locating = false; return; }
+
+    if (!p) {
+      locating = false;
+      var denied = err && err.code === 1;
+      if (locSEl) { locSEl.style.color = "#FF6B6B"; locSEl.textContent = "⚠️ 위치 갱신 실패 · 이전 위치로 영업 중"; }
+      toast(denied ? "⚠️ 위치 권한이 꺼져 있어요. 설정에서 허용해주세요 (이전 위치로 영업 시작)"
+                   : "⚠️ 현재 위치를 못 가져왔어요 (이전 위치로 영업 시작). 📍버튼으로 다시 시도하세요");
+      saveAll(lat ? (denied ? "🟢 영업 시작 · ⚠️ 위치 권한 꺼짐 (이전 위치)" : "🟢 영업 시작 · ⚠️ 위치 갱신 실패 (이전 위치)") : "🟢 영업 시작 · ⚠️ 위치 미등록 — 📍버튼으로 등록하세요");
+      scheduleAutoOff();
+      return;
+    }
+
+    lat = p.coords.latitude; lng = p.coords.longitude;
+    reverseGeocode(lat, lng, function(addr) {
+      locating = false;
+      if (!truckRef || !isOpen) return;
+      locationAddress = addr || (lat.toFixed(6)+","+lng.toFixed(6));
+      if (locTEl) locTEl.textContent = addr || "위치 등록됨";
+      if (locSEl) { locSEl.style.color = ""; locSEl.textContent = "방금 업데이트됨 · GPS 기반"; }
+      saveAll("🟢 영업 시작! 현재 위치로 갱신됐어요");
+      scheduleAutoOff();
+    });
+  });
 });
 
 /* GPS - 위치 가져오기 + 주소 변환 */
@@ -772,6 +801,7 @@ function getLocation() {
   navigator.geolocation.getCurrentPosition(function(p) {
     lat = p.coords.latitude; lng = p.coords.longitude;
     document.getElementById("locT").textContent = "주소 변환 중...";
+    document.getElementById("locS").style.color = "";
     document.getElementById("locS").textContent = "잠시만 기다려주세요...";
 
     /* 카카오 역지오코딩 - 재시도 포함 */
@@ -877,7 +907,7 @@ function loadData() {
       if (d.openTime)  document.getElementById("ot").value = d.openTime;
       if (d.closeTime) document.getElementById("ct").value = d.closeTime;
       if (d.notice)    document.getElementById("notice").value = d.notice;
-      if (d.lat) {
+      if (d.lat && !locating) {
         lat = d.lat; lng = d.lng;
         locationAddress = d.location || "";
         var locTEl = document.getElementById("locT");
