@@ -750,11 +750,20 @@ document.getElementById("mainTog").addEventListener("click", function() {
   /* 영업 마감 */
   if (isOpen) {
     isOpen = false;
+    openCloseAt = null;
     updateTogUI();
     saveAll("⚫ 영업 마감됐어요");
     if (autoOffTimer) { clearTimeout(autoOffTimer); autoOffTimer = null; }
     return;
   }
+
+  /* 영업시간(종료시각) 이후에는 시작 불가 → 시간 먼저 수정 */
+  if (pastTodayClose()) {
+    toast("⏰ 영업 종료 시각("+document.getElementById("ct").value+")이 지났어요. 종료 시각을 먼저 바꿔주세요");
+    return;
+  }
+  var _nc = nextCloseDate();
+  openCloseAt = _nc ? _nc.getTime() : null;
 
   /* 영업 시작: 켜기 + 현재 위치 새로 취득 (캐시 무시) */
   isOpen = true;
@@ -931,7 +940,15 @@ function loadData() {
           if (cats.indexOf(c.dataset.c) > -1) c.classList.add("on");
         });
       }
-      if (d.isOpen) { isOpen = true; updateTogUI(); }
+      if (d.isOpen) {
+        isOpen = true; updateTogUI();
+        if (d.openUntil) {
+          var _u = d.openUntil.toDate ? d.openUntil.toDate() : new Date(d.openUntil);
+          openCloseAt = _u.getTime() - GRACE_MS;
+        }
+        scheduleAutoOff();
+        checkAutoOff();
+      }
       if (d.stats) {
         var svEl = document.getElementById("sv");
         var sfEl = document.getElementById("sf");
@@ -1135,6 +1152,7 @@ function save() { saveAll(); }
 /* closeTime("HH:MM") → 오늘 기준 Firestore Timestamp (서버사이드 자동마감용) */
 function calcOpenUntil() {
   if (!isOpen) return null;
+  if (openCloseAt) return new Date(openCloseAt + GRACE_MS);
   var ctVal = document.getElementById("ct").value;
   if (!ctVal) return null;
   var parts = ctVal.split(":");
@@ -1241,44 +1259,83 @@ setInterval(function(){
 ════════════════════════════════ */
 var autoOffTimer = null;
 
-function scheduleAutoOff() {
-  /* 기존 타이머 취소 */
-  if (autoOffTimer) { clearTimeout(autoOffTimer); autoOffTimer = null; }
+/* ── 영업시간 자동 마감 ──
+   openCloseAt: 이번 영업을 자동 마감할 시각(ms). 영업 시작 때 '다음 종료시각'으로 정해 저장(openUntil = +30분 여유).
+   - 타이머 + 30초 점검 + 앱 복귀 시 점검 (아이폰은 백그라운드에서 타이머가 멈춰서)
+   - 서버 함수(autoCloseExpiredTrucks)는 앱이 꺼져 있어도 openUntil 기준으로 마감 (이중 안전장치) */
+var openCloseAt = null;
+var GRACE_MS = 30 * 60 * 1000;
 
-  if (!isOpen) return;
-
-  var ctVal = document.getElementById("ct").value; /* 예: "21:00" */
-  if (!ctVal) return;
-
-  var now = new Date();
-  var parts = ctVal.split(":");
-  var closeH = parseInt(parts[0]);
-  var closeM = parseInt(parts[1]);
-
-  /* 오늘 종료 시각 */
-  var closeTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), closeH, closeM, 0);
-
-  /* 이미 지났으면 → 다음날 같은 시각 (야간 영업 고려) */
-  if (closeTime <= now) closeTime.setDate(closeTime.getDate() + 1);
-
-  var msLeft = closeTime - now;
-  if (msLeft > 24 * 60 * 60 * 1000) return; /* 24시간 초과 → 비정상, 무시 */
-
-  autoOffTimer = setTimeout(function() {
-    if (!isOpen) return; /* 이미 꺼졌으면 무시 */
-    isOpen = false;
-    openStart = null;
-    updateTogUI();
-    if (truckRef) {
-      truckRef.set({ isOpen: false, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
-    }
-    toast("⏰ 영업 종료 시간이 되어 자동으로 마감됐어요");
-  }, msLeft);
+function hhmmToMin(v) {
+  var p = String(v || "").split(":");
+  var h = parseInt(p[0], 10), m = parseInt(p[1], 10);
+  return (isNaN(h) || isNaN(m)) ? null : h * 60 + m;
 }
 
-/* 종료 시각 변경 시 타이머 재설정 */
+/* 다음 종료 시각 (Date). 종료시각이 비어 있으면 null */
+function nextCloseDate() {
+  var c = hhmmToMin(document.getElementById("ct").value);
+  if (c === null) return null;
+  var now = new Date();
+  var d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(c / 60), c % 60, 0);
+  if (d <= now) d.setDate(d.getDate() + 1);
+  return d;
+}
+
+/* 지금이 '영업 종료 이후'인가? (야간영업 아닌 경우만: 예 11:00~21:00 인데 22:00) */
+function pastTodayClose() {
+  var o = hhmmToMin(document.getElementById("ot").value);
+  var c = hhmmToMin(document.getElementById("ct").value);
+  if (o === null || c === null || o >= c) return false; /* 야간영업(종료<시작)은 해당 없음 */
+  var n = new Date(); var nm = n.getHours() * 60 + n.getMinutes();
+  return nm >= c;
+}
+
+function autoCloseNow(msg) {
+  if (autoOffTimer) { clearTimeout(autoOffTimer); autoOffTimer = null; }
+  openCloseAt = null;
+  if (!isOpen) return;
+  isOpen = false;
+  openStart = null;
+  updateTogUI();
+  if (truckRef) {
+    truckRef.set({ isOpen: false, openUntil: null, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true })
+      .catch(function(){ /* 실패해도 서버 함수가 마감 */ });
+  }
+  toast(msg || "⏰ 영업 종료 시간이 되어 자동으로 마감됐어요");
+}
+
+/* 만료 점검 (타이머/주기/앱 복귀 공통) */
+function checkAutoOff() {
+  if (isOpen && openCloseAt && Date.now() >= openCloseAt) autoCloseNow();
+}
+
+function scheduleAutoOff() {
+  if (autoOffTimer) { clearTimeout(autoOffTimer); autoOffTimer = null; }
+  if (!isOpen) return;
+  if (!openCloseAt) {
+    var nd = nextCloseDate();
+    if (!nd) return;
+    openCloseAt = nd.getTime();
+  }
+  var msLeft = openCloseAt - Date.now();
+  if (msLeft <= 0) { checkAutoOff(); return; }
+  autoOffTimer = setTimeout(checkAutoOff, Math.min(msLeft, 2147483000));
+}
+
+setInterval(checkAutoOff, 30000);
+document.addEventListener("visibilitychange", function() {
+  if (document.visibilityState === "visible") checkAutoOff();
+});
+window.addEventListener("pageshow", checkAutoOff);
+
+/* 종료 시각 변경 시: 영업 중이면 새 종료시각으로 재설정 (이미 지난 시각으로 당기면 바로 마감) */
 document.getElementById("ct").addEventListener("change", function() {
-  if (isOpen) scheduleAutoOff();
+  if (!isOpen) return;
+  var nd = nextCloseDate();
+  openCloseAt = nd ? nd.getTime() : null;
+  if (pastTodayClose()) { autoCloseNow("⏰ 종료 시각이 지나 영업을 마감했어요"); return; }
+  scheduleAutoOff();
 });
 </script>
 </body>
