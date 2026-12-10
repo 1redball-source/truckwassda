@@ -62,3 +62,13 @@ curl -s -X PATCH "https://firestore.googleapis.com/v1/projects/truckwassda/datab
 - 규칙은 에뮬레이터로 시험하지 못했습니다. 콘솔 → Firestore → 규칙 → **규칙 플레이그라운드** 로 확인하면 더 안전합니다.
 - 승인을 취소하면 규칙이 owners 문서를 매번 확인하므로 즉시 쓰기가 막힙니다.
 - 남는 약점: 방문 통계 숫자 조작 가능, 손님 `users` 문서는 로그인 없이 쓰므로 크기·필드만 제한. 추가로 Google Cloud 콘솔에서 API 키를 `truckwassda.vercel.app` 에서만 쓰도록 제한 권장.
+
+---
+
+## 추가 보강 (콘솔에서 하는 것 · 규칙 배포와 별개로 꼭 하세요)
+
+1. **Firebase API 키 제한** — Google Cloud 콘솔 → API 및 서비스 → 사용자 인증 정보 → 브라우저 키 → "HTTP 리퍼러"에 `truckwassda.vercel.app/*` (+쓰는 도메인)만 허용.
+2. **카카오 개발자 콘솔** — 플랫폼 > Web 사이트 도메인에 실제 도메인만 등록. REST API 키(주소변환용)는 가능하면 "IP/도메인 제한" 걸기. 클라이언트 시크릿은 사용 안 함.
+3. **Firebase App Check (선택)** — reCAPTCHA Enterprise 등록 후 Firestore를 "적용(Enforce)". 사이트 밖(스크립트/AI)에서 직접 DB 호출을 막아 줌.
+4. **규칙 배포가 핵심** — 현재 `firestore.rules` 는 `owners`·`stats`·`online` 이 누구나 쓰기 가능이라, 링크만 알아도 DB를 바꿀 수 있습니다. 위 "규칙 배포" 절차로 `firestore.rules.secure` 를 반영해야 실제로 막힙니다.
+5. 앱 코드는 DB에서 읽은 글(트럭 이름·공지·메뉴 등)을 화면에 넣기 전에 항상 정리(escape)하고, 이미지 주소도 data URL/https만 허용합니다.

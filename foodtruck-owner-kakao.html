@@ -966,18 +966,24 @@ function loadData() {
 /* ════════════════════════════════
    메뉴
 ════════════════════════════════ */
+/* 보안: DB/입력에서 온 값은 HTML에 넣기 전에 정리 (저장형 XSS 방어) */
+function esc(v) {
+  return String(v == null ? "" : v).replace(/[&<>"'`]/g, function(c) {
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;","`":"&#96;"}[c];
+  });
+}
 function addMenu() { addMenuRow("","",EMOJIS[ei++%EMOJIS.length]); }
 function addMenuRow(name,price,emoji) {
   var r = document.createElement("div"); r.className="mrow";
   r.innerHTML=
     '<div class="mrow-top">'+
-      '<span class="mem" onclick="var e=[\"🍢\",\"🥩\",\"☕\",\"🍦\",\"🌮\",\"🍔\",\"🍱\",\"🍜\",\"🥗\",\"🍕\"];var i=e.indexOf(this.textContent);this.textContent=e[(i+1)%e.length]">'+emoji+'</span>'+
-      '<input class="minput" placeholder="메뉴 이름 입력" value="'+(name||'')+'">'+
+      '<span class="mem" onclick="var e=[\"🍢\",\"🥩\",\"☕\",\"🍦\",\"🌮\",\"🍔\",\"🍱\",\"🍜\",\"🥗\",\"🍕\"];var i=e.indexOf(this.textContent);this.textContent=e[(i+1)%e.length]">'+esc(emoji)+'</span>'+
+      '<input class="minput" placeholder="메뉴 이름 입력" value="'+esc(name||'')+'">'+
       '<button class="mdel" onclick="this.closest(\'.mrow\').remove()">✕</button>'+
     '</div>'+
     '<div class="mrow-bottom">'+
       '<span class="price-label">가격</span>'+
-      '<input class="ppinput" placeholder="0" type="number" value="'+(price||'')+'">'+
+      '<input class="ppinput" placeholder="0" type="number" value="'+esc(price===0?0:(Number(price)||''))+'">'+
       '<span class="price-unit">원</span>'+
     '</div>';
   document.getElementById("mList").appendChild(r);
@@ -1198,7 +1204,7 @@ function updateSimple() {
   if(menus.length) {
     ml.innerHTML = menus.map(function(m){
       return '<div class="simple-menu-item">'
-        +'<span class="simple-menu-name">'+m.emoji+' '+m.name+'</span>'
+        +'<span class="simple-menu-name">'+esc(m.emoji)+' '+esc(m.name)+'</span>'
         +'<span class="simple-menu-price">'+m.price.toLocaleString()+'원</span>'
         +'</div>';
     }).join("");

@@ -225,6 +225,18 @@ body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text
 <div class="toast" id="toast"></div>
 
 <script>
+/* ── 보안: DB에서 온 값은 화면에 넣기 전에 정리 (저장형 XSS 방어) ── */
+function esc(v) {
+  return String(v == null ? "" : v).replace(/[&<>"'`]/g, function(c) {
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;","`":"&#96;"}[c];
+  });
+}
+function safeImg(u) {
+  if (typeof u !== "string" || u.length > 800000) return "";
+  if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u)) return u;
+  if (/^https:\/\/[^\s"'<>()]+$/.test(u)) return u;
+  return "";
+}
 /* ── 설정 ── */
 var REST_API_KEY = "3c6a2aec9ae41201acea5f3f29240a98";
 var JS_KEY       = "ac649b22013b993b65476b45d5a1d830";
@@ -392,16 +404,16 @@ function renderPending(list) {
     var regBadge = o.regFileUploaded
       ? '<span style="font-size:11px;background:var(--green-light);color:var(--green);padding:2px 8px;border-radius:10px;font-weight:700;margin-right:4px">📄 서류 제출됨</span>'
       : '<span style="font-size:11px;background:#FFF9D6;color:#806000;padding:2px 8px;border-radius:10px;font-weight:700;margin-right:4px">⚠️ 서류 미제출</span>';
-    return '<div class="owner-card" id="oc_'+o.id+'">'+
-      '<div class="owner-avatar">'+(o.avatar?'<img src="'+o.avatar+'" style="width:48px;height:48px;border-radius:50%;object-fit:cover">':'🧑‍🍳')+'</div>'+
+    return '<div class="owner-card" id="oc_'+esc(o.id)+'">'+
+      '<div class="owner-avatar">'+(safeImg(o.avatar)?'<img src="'+esc(safeImg(o.avatar))+'" style="width:48px;height:48px;border-radius:50%;object-fit:cover">':'🧑‍🍳')+'</div>'+
       '<div class="owner-info">'+
-        '<div class="owner-name">'+( o.nickname||"이름 없음")+'</div>'+
-        '<div class="owner-id">'+o.id+'</div>'+
+        '<div class="owner-name">'+esc(o.nickname||"이름 없음")+'</div>'+
+        '<div class="owner-id">'+esc(o.id)+'</div>'+
         '<div style="margin-bottom:6px">'+regBadge+'</div>'+
         '<span class="status-badge s-pending">⏳ 승인 대기</span>'+
         '<div class="btn-row">'+
-          '<button class="btn-approve" onclick="approve(\''+o.id+'\',\''+( o.nickname||"")+'\')">✅ 승인</button>'+
-          '<button class="btn-reject"  onclick="reject(\''+o.id+'\')">❌ 거절</button>'+
+          '<button class="btn-approve" data-id="'+esc(o.id)+'" data-name="'+esc(o.nickname||"")+'" onclick="approve(this.dataset.id,this.dataset.name)">✅ 승인</button>'+
+          '<button class="btn-reject" data-id="'+esc(o.id)+'" onclick="reject(this.dataset.id)">❌ 거절</button>'+
         '</div>'+
       '</div>'+
     '</div>';
@@ -424,13 +436,13 @@ function renderOwners(list) {
   if (!list.length) { el.innerHTML='<div class="empty">👥 승인된 사장님이 없어요</div>'; return; }
   el.innerHTML = list.map(function(o){
     return '<div class="owner-card">'+
-      '<div class="owner-avatar">'+(o.avatar?'<img src="'+o.avatar+'" style="width:48px;height:48px;border-radius:50%;object-fit:cover">':'🧑‍🍳')+'</div>'+
+      '<div class="owner-avatar">'+(safeImg(o.avatar)?'<img src="'+esc(safeImg(o.avatar))+'" style="width:48px;height:48px;border-radius:50%;object-fit:cover">':'🧑‍🍳')+'</div>'+
       '<div class="owner-info">'+
-        '<div class="owner-name">'+( o.nickname||"이름 없음")+'</div>'+
-        '<div class="owner-id">'+o.id+'</div>'+
+        '<div class="owner-name">'+esc(o.nickname||"이름 없음")+'</div>'+
+        '<div class="owner-id">'+esc(o.id)+'</div>'+
         '<span class="status-badge s-approved">✅ 승인됨</span>'+
         '<div class="btn-row">'+
-          '<button class="btn-cancel" onclick="revoke(\''+o.id+'\')">🚫 승인 취소</button>'+
+          '<button class="btn-cancel" data-id="'+esc(o.id)+'" onclick="revoke(this.dataset.id)">🚫 승인 취소</button>'+
         '</div>'+
       '</div>'+
     '</div>';
@@ -455,18 +467,18 @@ function renderTrucks(list) {
   list.sort(function(a,b){ return (b.isOpen?1:0)-(a.isOpen?1:0); });
   el.innerHTML = list.map(function(t){
     var menuHTML = (t.menu||[]).slice(0,3).map(function(m){
-      return '<div class="truck-menu-item"><span>'+(m.emoji||"")+" "+m.name+'</span><span style="font-weight:700;color:var(--teal)">'+m.price.toLocaleString()+'원</span></div>';
+      return '<div class="truck-menu-item"><span>'+esc(m.emoji||"")+" "+esc(m.name)+'</span><span style="font-weight:700;color:var(--teal)">'+(Number(m.price)||0).toLocaleString()+'원</span></div>';
     }).join("");
     return '<div class="truck-card">'+
       '<div class="truck-name">'+
         '<span class="'+(t.isOpen?"open-dot":"closed-dot")+'"></span>'+
-        t.name+
+        esc(t.name)+
         '<span style="font-size:11px;color:var(--hint);font-weight:400">'+(t.isOpen?"영업중":"마감")+'</span>'+
       '</div>'+
       '<div class="truck-info">'+
-        '📍 '+(t.location||"위치 미정")+'<br>'+
-        '⏰ '+(t.openTime||"-")+' ~ '+(t.closeTime||"-")+
-        (t.notice?'<br>📢 '+t.notice.substring(0,30)+(t.notice.length>30?"...":""):"")+''+
+        '📍 '+esc(t.location||"위치 미정")+'<br>'+
+        '⏰ '+esc(t.openTime||"-")+' ~ '+esc(t.closeTime||"-")+
+        (t.notice?'<br>📢 '+esc(String(t.notice).substring(0,30))+(String(t.notice).length>30?"...":""):"")+''+
       '</div>'+
       (menuHTML?'<div class="truck-menu">'+menuHTML+'</div>':'')+
     '</div>';
@@ -525,11 +537,14 @@ function viewLicense(ownerId, name) {
 
     // PDF인 경우 새 탭으로 열기
     if (fileType === 'application/pdf') {
-      var win = window.open();
-      win.document.write('<iframe src="' + base64 + '" width="100%" height="100%" style="border:none"></iframe>');
+      if (!/^data:application\/pdf;base64,[A-Za-z0-9+\/=]+$/.test(base64)) { alert('PDF 형식이 올바르지 않아요'); return; }
+      fetch(base64).then(function(r){ return r.blob(); }).then(function(b){
+        window.open(URL.createObjectURL(b), '_blank', 'noopener');
+      });
       return;
     }
 
+    if (!safeImg(base64)) { alert('이미지 형식이 올바르지 않아요'); return; }
     img.src = base64;
     label.textContent = name + '님 영업신고증';
     overlay.classList.add('open');

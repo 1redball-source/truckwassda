@@ -7,3 +7,9 @@ functions/node_modules/
 
 # Firebase
 .firebase/
+
+# 백업/임시 파일은 배포 금지
+*.bak
+*.old
+.env
+functions/.env
