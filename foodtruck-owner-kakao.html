@@ -345,8 +345,14 @@ window.addEventListener("DOMContentLoaded", function() {
   var params = new URLSearchParams(window.location.search);
   var code   = params.get("code");
   if (code) {
+    var gotState = params.get("state");
     /* URL 정리 */
     window.history.replaceState({}, "", window.location.pathname);
+    if (!twCheckState(gotState)) {
+      /* 내가 시작한 로그인이 아님(또는 저장소 차단) → 코드 사용 안 함 */
+      dropLogin("로그인 확인값(state) 불일치 — 로그인 버튼을 다시 눌러주세요");
+      return;
+    }
     exchangeToken(code);
     return;
   }
@@ -359,6 +365,23 @@ window.addEventListener("DOMContentLoaded", function() {
     showLogin();
   }
 });
+
+/* ── 로그인 CSRF 방어: 로그인 시작 때 무작위 state 를 만들어 두고, 돌아올 때 같은지 확인 ── */
+function twNewState() {
+  var a = new Uint8Array(16); crypto.getRandomValues(a);
+  var s = Array.prototype.map.call(a, function(b){ return ("0"+b.toString(16)).slice(-2); }).join("");
+  try { sessionStorage.setItem("tw_oauth_state", s); } catch(e) {}
+  try { localStorage.setItem("tw_oauth_state", s); } catch(e) {}
+  return s;
+}
+function twCheckState(got) {
+  var exp = null;
+  try { exp = sessionStorage.getItem("tw_oauth_state"); } catch(e) {}
+  if (!exp) { try { exp = localStorage.getItem("tw_oauth_state"); } catch(e) {} }
+  try { sessionStorage.removeItem("tw_oauth_state"); } catch(e) {}
+  try { localStorage.removeItem("tw_oauth_state"); } catch(e) {}
+  return !!got && !!exp && got === exp;
+}
 
 /* 사파리 백그라운드 복귀 시 조용히 토큰 재확인 */
 document.addEventListener("visibilitychange", function() {
@@ -673,7 +696,8 @@ document.getElementById("kakaoLoginBtn").addEventListener("click", function() {
   var url = "https://kauth.kakao.com/oauth/authorize"
     + "?response_type=code"
     + "&client_id=" + REST_API_KEY
-    + "&redirect_uri=" + encodeURIComponent(REDIRECT_URI);
+    + "&redirect_uri=" + encodeURIComponent(REDIRECT_URI)
+    + "&state=" + twNewState();
   window.location.href = url;
 });
 

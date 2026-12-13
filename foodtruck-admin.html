@@ -262,12 +262,31 @@ if (!Kakao.isInitialized()) Kakao.init(JS_KEY);
 
 var userId = null;
 
+/* ── 로그인 CSRF 방어: 로그인 시작 때 무작위 state 를 만들어 두고, 돌아올 때 같은지 확인 ── */
+function twNewState() {
+  var a = new Uint8Array(16); crypto.getRandomValues(a);
+  var s = Array.prototype.map.call(a, function(b){ return ("0"+b.toString(16)).slice(-2); }).join("");
+  try { sessionStorage.setItem("tw_oauth_state", s); } catch(e) {}
+  try { localStorage.setItem("tw_oauth_state", s); } catch(e) {}
+  return s;
+}
+function twCheckState(got) {
+  var exp = null;
+  try { exp = sessionStorage.getItem("tw_oauth_state"); } catch(e) {}
+  if (!exp) { try { exp = localStorage.getItem("tw_oauth_state"); } catch(e) {} }
+  try { sessionStorage.removeItem("tw_oauth_state"); } catch(e) {}
+  try { localStorage.removeItem("tw_oauth_state"); } catch(e) {}
+  return !!got && !!exp && got === exp;
+}
+
 /* ── 초기화 ── */
 window.addEventListener("DOMContentLoaded", function() {
   var params = new URLSearchParams(window.location.search);
   var code   = params.get("code");
   if (code) {
+    var gotState = params.get("state");
     window.history.replaceState({}, "", window.location.pathname);
+    if (!twCheckState(gotState)) { showLogin(); return; }
     exchangeToken(code);
     return;
   }
@@ -280,7 +299,8 @@ window.addEventListener("DOMContentLoaded", function() {
 document.getElementById("loginBtn").addEventListener("click", function() {
   window.location.href = "https://kauth.kakao.com/oauth/authorize"
     + "?response_type=code&client_id=" + REST_API_KEY
-    + "&redirect_uri=" + encodeURIComponent(REDIRECT_URI);
+    + "&redirect_uri=" + encodeURIComponent(REDIRECT_URI)
+    + "&state=" + twNewState();
 });
 
 function exchangeToken(code) {

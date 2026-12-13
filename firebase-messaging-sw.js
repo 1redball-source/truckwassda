@@ -41,9 +41,9 @@ self.addEventListener("notificationclick", event => {
   if (event.action === "dismiss") return;
 
   const truckId = event.notification.data?.truckId;
-  const url = truckId
-    ? "/foodtruck-customer-final.html?truck=" + truckId
-    : "/foodtruck-customer-final.html";
+  /* 존재하는 손님 앱 주소(/map)만 열고, truckId 는 안전한 문자만 허용 */
+  const safeId = typeof truckId === "string" && /^[A-Za-z0-9_\-]{1,128}$/.test(truckId) ? truckId : "";
+  const url = safeId ? "/map?truck=" + encodeURIComponent(safeId) : "/map";
 
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
