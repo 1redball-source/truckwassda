@@ -1169,7 +1169,13 @@ function saveAll(msg) {
     toast(msg || "✅ 저장 완료!");
     if(elapsed>0) document.getElementById("st").textContent=Math.floor(elapsed/60)+"h "+(elapsed%60)+"m";
   })
-  .catch(function(e){ toast("저장 실패: "+e.message); })
+  .catch(function(e){
+    var cu = null; try { cu = firebase.auth().currentUser; } catch(_) {}
+    if (!cu) { toast("저장 실패: 로그인 세션이 없어요. 로그아웃 후 다시 로그인해주세요 ("+e.message+")"); return; }
+    cu.getIdTokenResult(true).then(function(r) {
+      toast("저장 실패: "+e.message+" [uid="+cu.uid+", admin="+(r.claims.admin===true)+"]");
+    }).catch(function() { toast("저장 실패: "+e.message); });
+  })
   .finally(function(){
     var btn = document.getElementById("ctaBtn");
     if (btn) { btn.disabled=false; updateTogUI(); }
