@@ -7,7 +7,7 @@
     "test": "node --test test/kakaoLogin.test.js"
   },
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "main": "index.js",
   "dependencies": {
