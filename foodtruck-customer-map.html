@@ -540,6 +540,18 @@ function twSanitizeTruck(id, d) {
   t.scheduleNote = d.scheduleNote ? twEsc(String(d.scheduleNote).slice(0, 120)) : "";
   t.offDay = t.schedule.length > 0 && t.schedule.indexOf(twTodayKo()) < 0;
   if (t.offDay) t.isOpen = false;
+  /* 상시 등록(keepOpen) 트럭은 사장님이 영업시작/종료를 누르지 않으므로, 영업 시간(openTime~closeTime, 한국시간) 안일 때만 '영업중'으로 표시.
+     자정을 넘기는 경우(마감이 오픈보다 이른 시각)도 처리. 시간이 형식에 맞지 않으면 기존 isOpen 값을 그대로 둠 */
+  t.offHours = "";
+  if (t.keepOpen === true && t.isOpen) {
+    var mo = /^(\d{1,2}):(\d{2})$/.exec(String(d.openTime || "")), mc = /^(\d{1,2}):(\d{2})$/.exec(String(d.closeTime || ""));
+    if (mo && mc) {
+      var kst = new Date(Date.now() + 9 * 3600 * 1000), nowM = kst.getUTCHours() * 60 + kst.getUTCMinutes();
+      var oM = +mo[1] * 60 + +mo[2], cM = +mc[1] * 60 + +mc[2];
+      var inside = oM <= cM ? (nowM >= oM && nowM < cM) : (nowM >= oM || nowM < cM);
+      if (!inside) { t.isOpen = false; t.offHours = (oM <= cM && nowM < oM) ? "before" : "after"; }
+    }
+  }
   /* 계좌 정보(bank*)는 표시하는 곳에서 따로 정리하므로 여기서는 문자열만 보장 */
   ["bankName","bankAccount","bankHolder"].forEach(function(k) { if (t[k] != null) t[k] = String(t[k]).slice(0, 60); });
   return t;
@@ -863,7 +875,7 @@ function card(t) {
   const fav = favs.includes(t.id);
   const ml  = minsLeft(t.closeTime);
   const bCls = !t.isOpen ? "b-done" : (ml!==null&&ml<=30 ? "b-close" : "b-open");
-  const bTxt = t.offDay ? "오늘 쉬는 날" : (!t.isOpen ? "영업 마감" : (ml!==null&&ml<=30 ? `마감 ${ml}분 전` : "영업중"));
+  const bTxt = t.offDay ? "오늘 쉬는 날" : (t.offHours==="before" ? "영업 전" : !t.isOpen ? "영업 마감" : (ml!==null&&ml>=0&&ml<=30 ? `마감 ${ml}분 전` : "영업중"));
   // 오션시티 반경 5km 밖이면 흐리게 (배포 시 PROD_MODE=true로 완전 숨김)
   const outOfRange = !isInRange(t);
   const dimStyle = outOfRange ? ' style="opacity:0.35;filter:grayscale(60%)"' : '';
